@@ -22,3 +22,7 @@ The 'NLP Modeling & SHAP.ipynb' includes the majority of the analysis related to
 In the file, we also compute SHAPley values and generate visualizations and statistics for the client and for the final paper. Refer to the methodology section of the paper for greater detail.
 
 The folder also includes the final, combined, cleaned csv file used for analyses
+
+# Officer Level
+
+This folder contains all the scripts used to assist in our officer-level analysis. It is important to note that this analysis ran mostly in parallel of the other analyses, so there is a different README file in this folder that will explain the chronological ordering of the scripts with minor redundancies.
