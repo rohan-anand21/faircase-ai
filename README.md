@@ -12,13 +12,13 @@ This folder includes the various processed CSV files
 
 # EDA & Stats
 
-This folder includes the notebooks used to generate descirptive statistics and visuals for the client and for the final paper. 
+This folder includes the notebooks used to generate descriptive statistics and visuals for the client and for the final paper. 
 
 # NLP
 
-In the NLP folder, the script 'negative.py' is the code used for basic snetiment analysis.
+In the NLP folder, the script 'negative.py' is the code used for basic sentiment analysis.
 
-The 'NLP Modeling & SHAP.ipynb' includes the majority of the analysis related to the complaints description - here, we process the descriptions column, fit an NLP model and validate it.
-In the file, we also compute SHAPley values adn generate visualizations and statistics for the client and for the final paper. Refer to the methodology section of the paper for greater detail.
+The 'NLP Modeling & SHAP.ipynb' includes the majority of the analysis related to the description of the complaint - here, we process the descriptions column, fit an NLP model, and validate that model.
+In the file, we also compute SHAPley values and generate visualizations and statistics for the client and for the final paper. Refer to the methodology section of the paper for greater detail.
 
 The folder also includes the final, combined, cleaned csv file used for analyses
