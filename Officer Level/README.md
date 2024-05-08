@@ -1,4 +1,4 @@
-This README will direct you through the proper chronological ordering of my Python scripts. First, we are assuming that you have five PDF files: “2016.csv”, “2017.csv”, “2019.csv”, “2020.csv”, and “2021.csv”. These were the outputs of the manual pixel parameter tuning on Langon’s PDF to CSV conversion script. Most if not all of these scripts use the “pandas” library, so this will not be addressed. Those five files can be found in the "original_csv" folder.
+This README will direct you through the proper chronological ordering of the officer level scripts. First, we are assuming that you have five PDF files: “2016.csv”, “2017.csv”, “2019.csv”, “2020.csv”, and “2021.csv”. These were the outputs of the manual pixel parameter tuning on Langon’s PDF to CSV conversion script. Most if not all of these scripts use the “pandas” library, so this will not be addressed. Those five files can be found in the "original_csv" folder.
 
 # combining.py
 
