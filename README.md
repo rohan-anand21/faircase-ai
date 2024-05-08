@@ -1,7 +1,24 @@
 # TEMPLATE-base-repo
 
-Create a new branch from dev, add changes on the new branch you just created.
+## Cleaning and processing of data
 
-Open a Pull Request to dev. Add your PM and TPM as reviewers. 
+The cleaning folder includes various scripts used to clean and process the data files. It includes the file 'ldw-convert7.py', which is based off of Prof. Langon's script to turn html documents to csv files. We have updated it to now include a "tolerance", which is described in detail in the paper's methodology. It also includes various scripts related to the spellchecking of the descriptions column. 
 
-At the end of the semester during project wrap up open a final Pull Request to main from dev branch.
+The data loss folder includes several scripts written to check for consistency in the data processing pipeline.
+
+# original_csv
+
+This folder includes the various processed CSV files
+
+# EDA & Stats
+
+This folder includes the notebooks used to generate descirptive statistics and visuals for the client and for the final paper. 
+
+# NLP
+
+In the NLP folder, the script 'negative.py' is the code used for basic snetiment analysis.
+
+The 'NLP Modeling & SHAP.ipynb' includes the majority of the analysis related to the complaints description - here, we process the descriptions column, fit an NLP model and validate it.
+In the file, we also compute SHAPley values adn generate visualizations and statistics for the client and for the final paper. Refer to the methodology section of the paper for greater detail.
+
+The folder also includes the final, combined, cleaned csv file used for analyses
