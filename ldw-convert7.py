@@ -71,6 +71,7 @@ def process_rows(lines, fields):
 
 def main(input_file, output_file):
     # Define your field ranges
+    # These are unique for each of the CSVs
     fields = {
         "IA No": (0,0),
         "Incident type": (0,0),
