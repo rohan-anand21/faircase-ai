@@ -1,6 +1,7 @@
-# TEMPLATE-base-repo
+## Boston Police Department Complaint Analysis
+In this project, we were given a dataset containing complaint data against the Boston Police Department from many of the last few years. We took these PDFs, converted them to CSVs, combined them, and then performed a variety of analyses to identify patterns of excessive force and/or identity-based descrimination, if they exist in these data. We performed two main analyses: officer-level and complaint language. In the former, we converted the data to aggregate allegation data on each unique officer represented in the original dataset and then performed mostly statistical analysis. In the latter, the words associated with each complaint were analysed using various NLP approaches. The findings along with more detailed methodology and issue background can be found [here]([url](https://docs.google.com/document/d/19xuPvtpTnPNftAT1D4t8FKbYf282qE3XivXAKO83bsQ/edit?usp=sharing)).
 
-## Cleaning and processing of data
+# Cleaning and processing of data
 
 The cleaning folder includes various scripts used to clean and process the data files. It includes the file 'ldw-convert7.py', which is based off of Prof. Langon's script to turn html documents to csv files. We have updated it to now include a "tolerance", which is described in detail in the paper's methodology. It also includes various scripts related to the spellchecking of the descriptions column. 
 
