@@ -11,29 +11,12 @@ from spellchecker import SpellChecker
 import time
 
 
-file = 'updated_dataset.csv' 
+file = 'combined_dataset_w_clean_names_after_spellcheck.csv' 
 data = pd.read_csv(file)
 spell = SpellChecker()
 
 unrecognized_words = {}
 
-
-'''def load_corrections(file_path):
-    corrections = {}
-    with open(file_path, 'r', encoding='utf-8') as file:
-        for line in file:
-            parts = line.strip().split(':')
-            if len(parts) == 2:
-                misspelled, correction = parts[0].strip(), parts[1].strip()
-                # Remove extra quotes if they are part of the text
-                misspelled = misspelled.strip("'\"")
-                correction = correction.strip("'\"")
-                corrections[misspelled] = correction
-    return corrections
-
-corrections_file_path = 'corrections.txt' 
-corrections = load_corrections(corrections_file_path)
-'''
 corrections = {
     'capeverdean': 'Cape Verdean',
     'hisnapic': 'Hispanic',
