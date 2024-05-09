@@ -11,7 +11,7 @@ import re
 from collections import Counter
 
 # Load the data
-file_path = 'corrected_file_final.csv'  # Update this with the actual file path
+file_path = 'combined_dataset_w_clean_names_after_spellcheck.csv'  # Update this with the actual file path
 data = pd.read_csv(file_path)
 
 # Extract descriptions
