@@ -13,6 +13,10 @@ The cleaning folder includes various scripts used to clean and process the data 
 
 The data loss folder includes several scripts written to check for consistency in the data processing pipeline.
 
+## Testing and Coverage
+
+Most of the analyses did not rely on multiple people changing the same files after the original combining and cleaning of the datasets was done. Thus, there is one test included as a file in the parent directory: "input_testing.py". This will check every input file that has been used across the analyses and check its length to ensure that it is the most up-to-date version. Records were often deleted during cleaning which is why this is an effective test.
+
 ## original_csv
 
 This folder includes the various processed CSV files.
