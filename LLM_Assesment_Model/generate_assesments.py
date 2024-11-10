@@ -15,31 +15,29 @@ openai_api_key = os.getenv('OPENAI_API_KEY')
 
 
 
-policy = """PART I: SPECTRUM OF DISCIPLINE
+policy = """SPECTRUM OF DISCIPLINE:
 
 A. TYPES OF SANCTIONS used by the Boston Police Department include the following:
 
-Sec. 6 Oral Reprimands: Oral reprimands are given by supervisors for minor violations of the Rules and Procedures, such as improper uniform or reporting late for duty. These are informal censures without prior notice.
+Sec. 6 Oral Reprimands: Less severe than Written Reprimands, Oral reprimands are given for minor violations of the Rules and Procedures, such as improper uniform or reporting late for duty. These are informal censures without prior notice.
 
-Sec. 7 Written Reprimands: Written reprimands are issued for minor offenses where oral reprimands have been ineffective or other minor offenses under Rule 102 with mitigating circumstances. These are recorded in the personnel file and may require a hearing if requested by the officer.
+Sec. 7 Written Reprimands: Written reprimands are issued for minor offenses where oral reprimands have been ineffective or other minor offenses under Rule 102 with mitigating circumstances. These are recorded in the personnel file.
 
-Sec. 8 Disciplinary Probation: At the Commissioner’s discretion, disciplinary probation can be imposed for Rule violations. If violations occur while on probation, it may result in increased severity of sanctions.
+Sec. 8 Disciplinary Probation: disciplinary probation can be imposed for Rule violations. If violations occur while on probation, it may result in increased severity of sanctions.
 
 Sec. 9 Punishment Duty: Massachusetts General Laws authorize the imposition of unpaid, extra duty for specific violations of the Rules. This duty must not be demeaning, unduly fatiguing, or outside the officer’s job classification.
 
-Sec. 10 Suspensions: Suspensions are unpaid, temporary removals from duty for specific offenses under Rule 102. Suspensions of five days or fewer can be imposed immediately for specific offenses without a prior hearing. Longer suspensions require a hearing and Commissioner approval.
+Sec. 10 Suspensions: Suspensions are unpaid, temporary removals from duty for specific offenses under Rule 102. Suspensions of five days or fewer can be imposed immediately for specific offenses without a prior hearing.
 
-Sec. 11 Discharge or Reduction in Rank: Discharge or rank reduction is the most severe disciplinary measure and can only be imposed after a formal hearing and the Commissioner’s approval.
+Sec. 11 Discharge or Reduction in Rank: Discharge or rank reduction is the most severe disciplinary measure.
 
 B. PROGRESSIVE DISCIPLINE
 
 Sec. 12 Progressive Discipline: Progressive discipline is applied by escalating disciplinary actions for repeated offenses. This includes warnings, reprimands, and stricter sanctions as offenses continue.
 
-Sec. 13 Discretion in Progressive Discipline: It is not necessary to exhaust all disciplinary stages or follow a fixed progression. Discipline should be tailored to the situation, and severity may vary.
+C. SUSPENSION FOR FIVE DAYS OR LESS
 
-E. SUSPENSION FOR FIVE DAYS OR LESS
-
-Sec. 32 Offenses Covered by the Five-Day Rule: Specific offenses qualify for immediate suspension of five days or less. Offenses include:
+Sec. 32 Examples of Offenses Covered by the Five-Day Rule: Specific offenses qualify for immediate suspension of five days or less. Offenses include:
 
 1. Fighting or quarreling with members of the force.
 2. Negligent use or discharge of a firearm without causing injury.
@@ -53,14 +51,7 @@ Sec. 33 Subsequent Offenses: Repeated offenses within specific time frames escal
 1. Two offenses in one year, such as negligent firearm handling, property damage, failure to stay awake on duty, or untruthfulness in reports.
 2. Failure to report serious felonies or other major violations as listed.
 
-PART II: PROCEDURES
-
-Sec. 36 Punishment Duty: Punishment duty is additional, unpaid duty assigned as disciplinary action. It must be productive and not unduly fatiguing or demeaning. Written consent is required if punishment duty is assigned outside of regular working hours.
-
-Sec. 37 Reporting Punishment Duty: Commanding officers must report completed punishment duty to the Bureau of Professional Standards and Development.
-
-Sec. 38 Appeal from Punishment Duty: An officer assigned punishment duty has the right to appeal through the hearing process.
-
+Sec. 36 Punishment Duty: Punishment duty is additional, unpaid duty assigned as disciplinary action. It must be productive and not unduly fatiguing or demeaning.
 """
 
 
@@ -68,15 +59,15 @@ Sec. 38 Appeal from Punishment Duty: An officer assigned punishment duty has the
 os.environ["LANGCHAIN_TRACING_V2"] = "true"
 os.environ["LANGCHAIN_API_KEY"] = os.getenv("LANGCHAIN_API_KEY")
 
-CHROMA_PATH = "/Users/abdelazimlokma/Desktop/Model/chromadb"
-input_path = "/Users/abdelazimlokma/Desktop/Model/test_6_samples.csv"
-output_path = "/Users/abdelazimlokma/Desktop/Model/converted_16-17_19-20_assesment.csv"
+CHROMA_PATH = "chromadb"
+input_path = "COMPLAINTS CONVERTED - 2016,17,19,20_corrected_file_final-Spark-spring2024 - COMPLAINTS CONVERTED - 2016,17,19,20_corrected_file_final-Spark-spring2024.csv"
+output_path = "50_random_samples_test.csv"
 
 # Define the data structure.
 class ComplaintAssessment(BaseModel):
-    disposition: str = Field(description="Disposition of the case (e.g., Sustained, Not Sustained, Unfounded, Exonerated)")
-    action_taken: str = Field(description="Action taken if any (e.g., Type of reprimand)")
-    days_suspended: int = Field(default=0, description="Number of days suspended if applicable")
+    disposition: str = Field(description="Disposition of the case (e.g., Sustained, Exonerated)")
+    action_taken: str = Field(description="Action taken if any (e.g., Type of reprimand, this can include: Oral Reprimand, Written Reprimand, Disciplinary Probation, Suspension, Reduction in Rank, Discharge (Termination), Discharge with Charges Pending (Termination with Charges Pending))")
+    days_suspended: int = Field(default=0, description="Number of days suspended if the reprimand is a Suspension (Must input a number)")
     reasoning: str = Field(description= "Your step by step reasoning for why the disposition and action taken are justified")
 
 
@@ -84,18 +75,19 @@ output_parser = PydanticOutputParser(pydantic_object=ComplaintAssessment)
 
 prompt_template = PromptTemplate(
     template="""You are an unbiased Internal Affairs Officer, your goal is to assess complaints against officers for signs of misconduct. 
-Please refer to the following rules and procedures as a guideline for your assessment (these rules may or may not be relevant, use your judgement to determine if it is). 
-Based on the description provided by the complainant of the incident, and the relevant rules that officers should follow, please make an assessment of the case and return one
-of the following values for your disposition:
+Please refer to the following rules and procedures as a guideline for your assessment. 
+Based on the description provided by the complainant of the incident, and the relevant rules that officers should follow,
+please make an assessment of the case and return one of the following values for your disposition:
 
 Disposition:
 - Sustained: the investigation disclosed sufficient evidence to prove the allegation by a
 preponderance of the evidence.
 - Exonerated: the alleged incident did occur, but the actions of the Officer were justified, legal
-and proper.
+and proper (the officer did not violate any of the rules).
 
-If your disposition is "Sustained," please use the Department Infraction Policy to determine what type of reprimand the officer should receive, 
-and if the reprimand is a suspension, specify the number of days suspended.
+If your disposition is "Sustained," please use the Department Infraction Policy (Rule 109) to determine what type of reprimand the officer should receive,
+the possible reprimands, ranked from least to most severe, are as shown: Oral Reprimand, Written Reprimand, Disciplinary Probation, Suspension, Reduction in Rank, Discharge (Termination), Discharge with Charges Pending (Termination with Charges Pending).
+If the reprimand is a suspension, specify the number of days suspended. 
 
 Allegation of Description - this is what the officer was accused of:
 {allegation}
@@ -110,6 +102,7 @@ Department Infraction Policy:
 {infraction_policy}
 
 ---
+Ensure you return **only** a valid JSON object:
 
 {format_instructions}
 """,
@@ -122,8 +115,8 @@ Department Infraction Policy:
 
 def main():
     model = ChatOpenAI(model_name ='gpt-4', temperature=0, openai_api_key=openai_api_key)
-    
-    input_df = convert_to_df(input_path)
+     
+    input_df = convert_to_df(input_path, True) #TESTING ACTIVATED
     
     assesments_df = generate_ai_assesment_df(input_df, model)
     
@@ -180,7 +173,7 @@ def fetch_from_chroma(query, ia_num):
     return context_text, sources
 
     
-def convert_to_df(path):
+def convert_to_df(path, testing=False):
     df = pd.read_csv(path)
     # Only consider rows where 'Finding' is 'Sustained'
     filtered_df = df[df['Finding'] == "Sustained"]
@@ -188,6 +181,8 @@ def convert_to_df(path):
     # Keep only the specified columns
     specific_columns = ['IA No', 'Allegation', 'Description']  # Replace with actual column names
     filtered_df = filtered_df[specific_columns]
+    if testing:
+        filtered_df = filtered_df.sample(n=50, random_state=42)
 
     return filtered_df
 

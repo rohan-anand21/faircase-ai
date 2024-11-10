@@ -12,8 +12,8 @@ import magic
 openai.api_key = os.getenv('OPENAI_API_KEY')
 
 
-CHROMA_PATH = "/Users/abdelazimlokma/Desktop/Model/chromadb"
-DATA_PATH = "/Users/abdelazimlokma/Desktop/Model/raw_db_data"
+CHROMA_PATH = "chromadb"
+DATA_PATH = "raw_db_data"
 
 load_dotenv()
 
