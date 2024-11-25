@@ -68,9 +68,9 @@ Sec. 38 Appeal from Punishment Duty: An officer assigned punishment duty has the
 os.environ["LANGCHAIN_TRACING_V2"] = "true"
 os.environ["LANGCHAIN_API_KEY"] = os.getenv("LANGCHAIN_API_KEY")
 
-CHROMA_PATH = "/Users/abdelazimlokma/Desktop/Model/chromadb"
-input_path = "/Users/abdelazimlokma/Desktop/Model/COMPLAINTS CONVERTED - 2016,17,19,20_corrected_file_final-Spark-spring2024 - COMPLAINTS CONVERTED - 2016,17,19,20_corrected_file_final-Spark-spring2024.csv"
-output_path = "/Users/abdelazimlokma/Desktop/Model/converted_16-17_19-20_assesment.csv"
+CHROMA_PATH = "/Users/abdelazimlokma/Desktop/Desktop/Uni/Fall 24/CS 549 ML SPARK/BPD Complaints Project/Untitled/ml-nlgma-ia-complaints/LLM_Assesment_Model/chromadb"
+input_path = "/Users/abdelazimlokma/Desktop/Desktop/Uni/Fall 24/CS 549 ML SPARK/BPD Complaints Project/Untitled/ml-nlgma-ia-complaints/LLM_Assesment_Model/COMPLAINTS CONVERTED - 2016,17,19,20_corrected_file_final-Spark-spring2024 - COMPLAINTS CONVERTED - 2016,17,19,20_corrected_file_final-Spark-spring2024.csv"
+output_path = "/Users/abdelazimlokma/Desktop/test/TEST.csv"
 
 # Define the data structure.
 class ComplaintAssessment(BaseModel):
@@ -180,6 +180,8 @@ def fetch_from_chroma(query, ia_num):
     db = Chroma(persist_directory=CHROMA_PATH, embedding_function=embedding_function)
     
     results = db.similarity_search_with_relevance_scores(query, k=3) 
+    
+    print("RESULTS ARE:", results)
     if len(results) == 0:
         print(f"{ia_num} - Unable to find matching results.")
         return "No Context Available", "No Sources Available"

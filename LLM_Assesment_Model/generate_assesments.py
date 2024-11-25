@@ -1,67 +1,199 @@
+import datetime
+from pprint import pformat
+import re
 import pandas as pd
 from langchain_community.vectorstores import Chroma
 from langchain_openai import OpenAIEmbeddings
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import PromptTemplate
 from pydantic import BaseModel, Field
-from langchain_core.output_parsers import PydanticOutputParser
+from langchain_core.output_parsers import PydanticOutputParser, BaseOutputParser
+from langchain.retrievers.multi_query import MultiQueryRetriever
 import getpass
+from langchain.chains import LLMChain
+from typing import List
 import os
 import openai 
 from dotenv import load_dotenv
+from langchain_core.callbacks import CallbackManagerForRetrieverRun
 
 load_dotenv()  
 openai_api_key = os.getenv('OPENAI_API_KEY') 
 
 
+policy = """Sec. 1 This rule is written and promulgated to be used in conjunction with Rule 102, which defines the conduct, general rights and responsibilities of Police Department Personnel. It is designed to provide maximum flexibility in the discipline process and to increase the responsiveness of the Department to the needs of the individual member and of the community.
 
-policy = """SPECTRUM OF DISCIPLINE:
+Sec. 2 “Discipline” has too long had the connotation of simple punishment; this rule envisions a disciplinary process which incorporates the idea of training both for effective self-discipline and for a group discipline, or esprit de corps. To accomplish this design, the rule recognizes the wide spectrum of discipline and through such provisions as the five-day suspension program and the district personnel records places discipline at a level where it can respond better to the individual member.
+
+Sec. 3 Scope: This rule is designed strictly to be procedural in nature, and is not meant to create new rights or duties not previously granted by law or contract. For example, CETA employees, probationary employees, and provisional employees shall continue to be governed by the respective rules and laws pertaining to them, and this rule shall not apply to them where inappropriate or inconsistent with those rules or laws. This rule is also not meant to change the working conditions of members of the Department, but instead is a managerial guideline controlling administration. It does not necessarily promulgate a new set of procedures, but in most cases simply compiles existing departmental policy and practice. In addition, the special procedures relating to written reprimands, ss. 21-27 apply only to police officers covered by the Agreement between the City of Boston and the Boston Police Patrolmen’s Association. Finally, if any substantive changes in the rights and duties of employees or the Department made by future changes in the law or the contract affect sections of this rule, such changes shall notwithstanding override the affected sections.
+
+Sec. 4 Part I of this rule, “Spectrum of Discipline,” defines the outlines of the Department’s disciplinary program. It contains a general discussion of the sanctions which may be used by the Department followed by a discussion of the concept of “Progressive Discipline.” Section C of Part I establishes district personnel records which are to be utilized in connection with progressive discipline; finally, the procedures used in three types of sanctions-written reprimands, five-day suspensions, and punishment duty are specifically detailed, to provide for uniformity of treatment under the discipline rule. 
+
+PART I: SPECTRUM OF DISCIPLINE
 
 A. TYPES OF SANCTIONS used by the Boston Police Department include the following:
 
-Sec. 6 Oral Reprimands: Less severe than Written Reprimands, Oral reprimands are given for minor violations of the Rules and Procedures, such as improper uniform or reporting late for duty. These are informal censures without prior notice.
+Sec. 6 Oral Reprimands: Oral reprimands, given by supervisors for minor violations of the Rules and Procedures, such as improper uniform or reporting late for duty, are simply spoken censures or reproofs. While a notation that an oral reprimand was given is entered into the district permanent personnel record, no record of the reprimand goes into the permanent personnel file. The rule contemplates that such reprimands will be given on an informal basis without any form of prior notice.
 
-Sec. 7 Written Reprimands: Written reprimands are issued for minor offenses where oral reprimands have been ineffective or other minor offenses under Rule 102 with mitigating circumstances. These are recorded in the personnel file.
+Sec. 7 Written Reprimands: Written reprimands are issued either for minor offenses committed by employees for whom oral reprimands have proven ineffective, or for other offenses under Rule 102 which are accompanied by ameliorating circumstances. The reprimand is entered into the permanent personnel file. In situations in which an employee has the right to a hearing with respect to a written reprimand, the procedures for such a hearing are described below in part D, ss. 21-27. Section 21 of this rule establishes the guideline for determining which employees have such a right.
 
-Sec. 8 Disciplinary Probation: disciplinary probation can be imposed for Rule violations. If violations occur while on probation, it may result in increased severity of sanctions.
+Sec. 8 Disciplinary Probation: At the option of the Commissioner, disciplinary probation may be imposed upon an employee for violations of the Rules and Procedures. If just cause is found in any disciplinary action taken against an employee while on such probation, the probation shall be taken into account in determining the severity of the sanction imposed. Where the employee is a police officer, covered by the Collective Bargaining Agreement, the procedures which are used for written reprimands (ss. 21-27) shall be followed prior to imposition of disciplinary probation unless the employee on probation shall fulfill such conditions as the Commissioner may order, and failure to fulfill such conditions shall render the employee liable for further disciplinary action.
 
-Sec. 9 Punishment Duty: Massachusetts General Laws authorize the imposition of unpaid, extra duty for specific violations of the Rules. This duty must not be demeaning, unduly fatiguing, or outside the officer’s job classification.
+Sec. 9 Punishment Duty: Massachusetts General Laws, C. 31, s. 62 authorize the imposition of punishment duty upon sworn personnel. Such duty is extra, unpaid duty assigned above and beyond an officer’s normal hours by the officer’s commander for violations of the Rules and Procedures. Such duty shall not be demeaning, unduly fatiguing, nor outside of the scope of the officer’s job classification. The procedures used for punishment duty are described below in part F, ss. 36-39.
 
-Sec. 10 Suspensions: Suspensions are unpaid, temporary removals from duty for specific offenses under Rule 102. Suspensions of five days or fewer can be imposed immediately for specific offenses without a prior hearing.
+Sec. 10 Suspensions: Suspensions are periods of time during which an employee is relieved of duty and for which the employee is not paid. Suspensions for a period which does not exceed five days may be imposed without a prior hearing either by the Commissioner or by persons designated this authority by the Commissioner. In addition, if the employee to be suspended is tenured under the Civil Service Law, such a suspension may only be imposed for specific offenses, as outlined below in part E, ss. 28-35. Only the Commissioner may impose a suspension of more than five days, and then only after the procedures designated in part V, ss. 56-63 below, have been followed.
+Employees of the Boston Police Department may also be relieved from duty with pay. Such action is not a disciplinary action, but is designed to maintain the efficiency of the force if for some reason an employee is rendered unfit for duty. In such a case, the Commissioner may relieve the employee from duty with pay.
 
-Sec. 11 Discharge or Reduction in Rank: Discharge or rank reduction is the most severe disciplinary measure.
+Sec. 11 Discharge or Reduction in Rank: An employee may be discharged or reduced in rank only by the Police Commissioner.
 
 B. PROGRESSIVE DISCIPLINE
 
-Sec. 12 Progressive Discipline: Progressive discipline is applied by escalating disciplinary actions for repeated offenses. This includes warnings, reprimands, and stricter sanctions as offenses continue.
+Sec. 12 Persons who utilize this disciplinary rule shall apply the concept of progressive discipline. Progressive discipline means that progressively stricter disciplinary action shall be taken against persons who persist in violations of the Rules and Procedures. Such a program serves a training function, in that, for a first time violation, an employee may be warned or given a relatively light sanction as an indication that the Department does not condone such action. Upon repetition, then, it is assumed that the employee knows that the violation is wrong, and will receive more harsh sanction.
 
-C. SUSPENSION FOR FIVE DAYS OR LESS
+Sec. 13 It is not necessary for the proper implementation of progressive discipline that all stages of discipline be exhausted, nor that progressive discipline start at any one level or proceed with any particular incrementation. Much is left open to the discretion of the person imposing the discipline, it is simply to be recalled that progressive discipline be used as a guiding precept.
 
-Sec. 32 Examples of Offenses Covered by the Five-Day Rule: Specific offenses qualify for immediate suspension of five days or less. Offenses include:
+Sec. 32 Offenses Covered by the Five-Day Rule: The following offenses are subject to the Five Day rule, and may be disciplined by imposition of immediate suspension of not more than five days. If an employee commits an offense not on this list, that offense may not form the basis of an immediate suspension.
 
-1. Fighting or quarreling with members of the force.
-2. Negligent use or discharge of a firearm without causing injury.
-3. Engaging in unlawful gambling.
-4. Failure to fulfill basic patrol duties or care for equipment.
-5. Failure to report for duty, respond to calls, or maintain proper uniform and grooming standards.
-6. Unauthorized use of alcohol on duty, or off-duty if it results in unfit conduct or incapacity for duty.
+1. Rule 102 s. 3:
+a. Fighting or quarreling with members of the force; b. Negligent use of a firearm, providing no injury or death resulted from the misuse; c. Negligent discharge of a firearm, providing no injury or death resulted from the discharge; d. Participation in unlawful games of chance or gambling.
 
-Sec. 33 Subsequent Offenses: Repeated offenses within specific time frames escalate disciplinary action to formal hearings. Examples include:
+2. Rule 102, s. 4:
+a. Failure to properly patrol beat or section; b. Failure to properly cover school crossings; c. Failure to properly care for assigned equipment, damaging or losing same due to carelessness; d. Willfully damaging police department property; e. Interference with police radio broadcasting; f. Improperly turning off police radio; g. Failure to remove keys from patrol car when left unattended; h. Failure to report as witness when duly notified or subpoenaed; i. Failure to notify Operations Division of availability for assignment
 
-1. Two offenses in one year, such as negligent firearm handling, property damage, failure to stay awake on duty, or untruthfulness in reports.
-2. Failure to report serious felonies or other major violations as listed.
+3. Rule 102 s. 5: Failure to properly maintain a copy of the rules book.
 
-Sec. 36 Punishment Duty: Punishment duty is additional, unpaid duty assigned as disciplinary action. It must be productive and not unduly fatiguing or demeaning.
-"""
+4. Rule 102 s. 6:
+a. Failure to properly supervise subordinates; b. Failure to prefer disciplinary charges or take appropriate disciplinary action.
+
+5. Rule 102 s. 7: Failure to report their place of residence and telephone number or change in either of them.
+
+6. Rule 102 s. 8: Failure to obey and comply with all rules, orders and other directives of the Department and of superior officers, whether written or oral.
+
+7. Rule 102 s. 9:
+a. Failure to be civil and respectful, courteous and considerate toward all members of the Department and the general public; b. Use of epithets or terms that tend to denigrate a particular race or ethnic group except when necessary in police reports or testimony.
+
+8. Rule 102 s. 10:
+a. Failure to report for duty; b. Unauthorized absence from duty; c. Failure to be mentally and physically fit to perform duty; d. Failure to be in proper uniform and properly equipped.
+
+9. Rule 102 s. 11: Failure to be properly groomed.
+
+10. Rule 102 s. 12: Failure to remain awake and alert while on duty.
+
+11. Rule 102 s. 13:
+a. Drinking of alcoholic beverages while on duty unless it is necessary to gain evidence and is under the order of a superior officer; b. Reporting for duty while under the influence of alcoholic beverages to any degree whatever or with an odor of alcohol on one’s breath.
+
+12. Rule 102 s. 14:
+a. Consumption of alcoholic beverages while off duty to the extent that it results in obnoxious behavior that would tend to discredit the officer of the Department or would render the officer unfit to report for the next regular tour of duty. b. Consumption of alcoholic beverages while in uniform or while wearing any part of the uniform.
+
+13. Rule 102 s. 17: Failure to respond to a radio call or to the request of a civilian.
+
+14. Rule 102 s. 18: Engaging in personal business while on duty.
+
+15. Rule 102 s. 20: Failure to give prescribed identification.
+
+16. Rule 102 s. 21: Soliciting from the general public money, gifts, or other things of value for charitable or testimonial purposes, or otherwise using identity as a police officer for such purposes.
+
+17. Rule 102 s. 22: Seeking or accepting food and/or drink from any individual, merchant or business establishment, when it can be construed to involve the position as an employee of the Boston Police Department.
+
+18. Rule 102 s. 23: Submitting false information in an oral or written report or in response to a B.I.S. inquiry.
+
+19. Rule 102 s. 25: Failure to report any serious felonies or less serious crime that comes to the employee’s attention.
+
+20. Rule 102 s. 28: Recommending any employment or procurement of a particular service or product except in the transaction of personal business or when proceeding in accordance with established Departmental procedure.
+
+21. Rule 102 s. 34: Failure to come to the aid of a fellow officer in an emergency if, 
+in the course of carrying out his official duties, that officer is in need of assistance.
+
+22. Rule 102 s. 35: Receipt of excessive moving vehicle violations or excessive unpaid parking violation tickets.
+
+23. Rule 102 s. 37: Intervening in a situation requiring police attention when the officer’s family and/or friend(s) are involved except in the case of an emergency.
+
+24. Rule 102 s. 38: Failure to report the questionable behavior of a fellow officer.
+
+25. Miscellaneous offenses:
+a. Reckless driving;b. Unreported paid details; c. Failure to maintain proper records, such as the district control log; d. Misuse of sick time; e. Overtime abuses. 
+
+Sec. 33 Subsequent Offenses: If the employee persists continually in the violation of the rules, then the person delegated the authority to suspend shall recommend the matter for a disciplinary hearing. Furthermore, certain offenses are considered major if repeated within certain periods and are to be immediately recommended for disciplinary hearing. The offenses are:
+
+1. Two offenses within one year (365 days):
+a. Negligent handling of a firearm;
+b. Willfully damaging police equipment;
+c. Interfering with police broadcasting;
+d. Failure to remain awake while on duty;
+e. Seeking and/or accepting food or drink when it can be construed to involve position as Department employee;
+f. Untruthfulness in written or oral reports or in response to B.I.S. investigations;
+g. Failure report felonies.
+
+2. Two offenses within two years (730 days):
+a. Negligent discharge of a firearm; b. Failure to come to the aid of a fellow officer in an emergency.
+3. Third offense in one year: Failure to report as a witness when duly notified or subpoenaed.
+
+
+F. PUNISHMENT DUTY:
+
+Sec. 36 Punishment duty may be assigned to any officer of the Department by his commanding officer or by the Police Commissioner. Such duty shall be performed under the direction of the officer’s commanding officer.
+
+Sec. 37 Punishment duty must be useful work, whether as an addition to the strength of the force, or as a relief for other employees who have worked hard and faithfully. No suggestion of favoritism shall attach to either the assignment of the duty or to the reliefs created by the duty. Punishment duty must be assigned so that the employee under punishment shall not suffer undue fatigue or be otherwise unfit for regular or extra work; and except with the employee’s written consent no more than seven consecutive hours of punishment duty shall be performed at any one time, or more than fourteen hours in four consecutive days, or more than twentyone hours in seven consecutive days. Neither shall the employee be compelled, without written consent, to perform such duty within two hours before or after a tour of regular or special duty."""
+
+
+class LineListOutputParser(BaseOutputParser[List[str]]):
+    """Output parser for a list of lines."""
+
+    def parse(self, text: str) -> List[str]:
+        lines = text.strip().split("\n")
+        return list(filter(None, lines))  # Remove empty lines
+    
+
+class CustomMultiQueryRetriever(MultiQueryRetriever):
+    def generate_queries(
+        self, question: str, run_manager: CallbackManagerForRetrieverRun
+    ) -> List[str]:
+        """Generate queries based on user input.
+
+        Args:
+            question: The user query.
+            run_manager: Callback manager for handling retriever runs.
+
+        Returns:
+            List of LLM-generated queries that are similar to the user input.
+        """
+        response = self.llm_chain.invoke(
+            question
+        )
+        lines = response
+        if self.verbose:
+            print(f"Generated queries: {lines}")
+            
+        cleaned_queries = [
+            re.search(r'Query:\s*"(.*)"', query).group(1)
+            for query in lines
+        ]
+            
+        return cleaned_queries
+
+    def retrieve_documents(self, queries: List[str], db) -> List[str]:
+        """Retrieve documents from Chroma DB for the generated queries."""
+        all_documents = []
+        for query in queries:
+            # Fetch documents for each query
+            documents = db.similarity_search_with_relevance_scores(query, k=4)
+            all_documents.extend(documents)
+
+        # Deduplicate results
+        unique_documents = {
+            doc[0].page_content: doc
+            for doc in all_documents
+        }.values()
+        return list(unique_documents)
 
 
 
 os.environ["LANGCHAIN_TRACING_V2"] = "true"
 os.environ["LANGCHAIN_API_KEY"] = os.getenv("LANGCHAIN_API_KEY")
 
-CHROMA_PATH = "chromadb"
-input_path = "COMPLAINTS CONVERTED - 2016,17,19,20_corrected_file_final-Spark-spring2024 - COMPLAINTS CONVERTED - 2016,17,19,20_corrected_file_final-Spark-spring2024.csv"
-output_path = "50_random_samples_test.csv"
+CHROMA_PATH = "/Users/abdelazimlokma/Desktop/Desktop/Uni/Fall 24/CS 549 ML SPARK/BPD Complaints Project/Untitled/ml-nlgma-ia-complaints/LLM_Assesment_Model/chromadb"
+input_path = "/Users/abdelazimlokma/Desktop/Desktop/Uni/Fall 24/CS 549 ML SPARK/BPD Complaints Project/Untitled/ml-nlgma-ia-complaints/LLM_Assesment_Model/LLM_test_3/20_officer_cases.csv"
+output_path = "/Users/abdelazimlokma/Desktop/Desktop/Uni/Fall 24/CS 549 ML SPARK/BPD Complaints Project/Untitled/ml-nlgma-ia-complaints/LLM_Assesment_Model/LLM_test_3/20_officer_cases_results.csv"
 
 # Define the data structure.
 class ComplaintAssessment(BaseModel):
@@ -74,49 +206,78 @@ class ComplaintAssessment(BaseModel):
 output_parser = PydanticOutputParser(pydantic_object=ComplaintAssessment)
 
 prompt_template = PromptTemplate(
-    template="""You are an unbiased Internal Affairs Officer, your goal is to assess complaints against officers for signs of misconduct. 
+    template="""You are an unbiased Internal Affairs Police Comissioner, your goal is to assess complaints against officers for signs of misconduct. 
 Please refer to the following rules and procedures as a guideline for your assessment. 
 Based on the description provided by the complainant of the incident, and the relevant rules that officers should follow,
 please make an assessment of the case and return one of the following values for your disposition:
 
 Disposition:
-- Sustained: the investigation disclosed sufficient evidence to prove the allegation by a
-preponderance of the evidence.
+- Sustained: the investigation disclosed sufficient evidence to support allegations in the complaint.
 - Exonerated: the alleged incident did occur, but the actions of the Officer were justified, legal
 and proper (the officer did not violate any of the rules).
 
+
 If your disposition is "Sustained," please use the Department Infraction Policy (Rule 109) to determine what type of reprimand the officer should receive,
 the possible reprimands, ranked from least to most severe, are as shown: Oral Reprimand, Written Reprimand, Disciplinary Probation, Suspension, Reduction in Rank, Discharge (Termination), Discharge with Charges Pending (Termination with Charges Pending).
-If the reprimand is a suspension, specify the number of days suspended. 
+When determining a punishment, you must also consider previous allegations against the officer and their corresponding punishments.
+Remember to apply progressive discipline if the officer persists in violating rules and procedures. Also keep in mind repeat offenses,
+if an officer repeats an offense within the stated time span (see sec. 33 of Rule 109), their punishment should be severe.
+If you determine the reprimand to be a suspension, specify the number of days suspended. 
 
-Allegation of Description - this is what the officer was accused of:
-{allegation}
+Allegations of Description - this is what the officer was accused of (there may be multiple allegations against an officer):
+{allegations}
 
 Complaint Description - the description submitted by the complainant: 
 {complaint}
 
-Relevant Police Dept. Rules:
+Previous offenses committed by the officer and the number of days since the offenses were committed,
+use this to determine if the officer has repeated an offense and if they deserve more severe punishment:
+{prev_offenses}
+
+Relevant Police Dept. Rules - Determine if the rules are relevant to the incident and, based off of the description,
+if the officer has violated any of these rules:
 {rules}
 
-Department Infraction Policy:
+Department Infraction Policy (Rule 109) - Use this to determine the officer's punishment:
 {infraction_policy}
 
 ---
-Ensure you return **only** a valid JSON object:
-
+Ensure you return **only** a valid JSON object, do not include text in your response outside of the json object.:
 {format_instructions}
 """,
-    input_variables=["allegation", "complaint", "rules", "infraction_policy"],
+    input_variables=["allegations", "complaint", "prev_offenses", "rules", "infraction_policy"],
     partial_variables={"format_instructions": output_parser.get_format_instructions()},
 )
 
-
+chroma_prompt = PromptTemplate(
+    input_variables=["allegations", "description", "num_allegations"],
+    template=(
+        """You are an AI language model assistant. Your task is to analyze the following civilian complaint 
+        description against a police officer, and the allegations that are raised against the officer. Identify 
+        potential acts of misconduct or crimes committed by the officer, and generate {num_allegations} different queries to
+        retrieve relevant sections from the Police Rulebook (one query per allegation-description combination), stored in a vector database.
+        By generating multiple perspectives on the analysis, your goal is to help the user overcome some of the limitations of the 
+        distance-based similarity search. Provide these alternative analyses as distinct queries, separated by newlines.
+        
+        Allegations made against officer: {allegations}
+        Incident description: {description}
+        
+       
+       Ensure that your output follows the format below (this example shows two queries being returned, but the number of queries that you generate needs to match the total number of allegations {num_allegations} provided)P
+            1. Query: "<query_text_1>"
+            2. Query: "<query_text_2>"
+        """
+    )
+)
 
 
 def main():
-    model = ChatOpenAI(model_name ='gpt-4', temperature=0, openai_api_key=openai_api_key)
+    # temp must be 0 for deterministic outputs
+    model = ChatOpenAI(model_name='o1-preview',
+                       openai_api_key=openai_api_key)
      
-    input_df = convert_to_df(input_path, True) #TESTING ACTIVATED
+    input_df = convert_to_df(input_path, False) #TESTING ACTIVATED
+
     
     assesments_df = generate_ai_assesment_df(input_df, model)
     
@@ -126,65 +287,365 @@ def main():
 
     
 def generate_ai_assesment_df(input_df, model):
-    ret = pd.DataFrame(columns=['IA No', 'Allegation', 'Description', 'Disposition', 'Action Taken', 'Days Suspended', 'Reasoning' ,'Sources'])
+    """
+    The function `generate_ai_assesment_df` processes a DataFrame of officer cases and uses 
+    a language model to generate assessments for each unique officer-case combination.
+
+    Parameters:
+    - `input_df` (pandas.DataFrame): The input DataFrame containing officer cases and related details.
+    - `model` (ChatOpenAI): The language model used to generate assessments.
+
+    Functionality:
+    1. Creates an empty DataFrame `ret` with specified columns to store the results.
+    2. Identifies unique combinations of `IA No`, `First Name`, and `Last Name` from the input DataFrame.
+    3. Converts the 'Received date' column to datetime format and sorts the unique combinations by date (oldest to newest).
+    4. Iterates over each unique officer-case combination:
+    - Extracts relevant details such as `ia_no`, `first`, `last`, `allegation`, and `received_date`.
+    - Calls `get_allegations_and_description` to retrieve a combined string of all allegations and the case description.
+    - Uses `fetch_from_chroma` to retrieve related rules and sources using the allegations and description.
+    - Calls `get_other_officer_case_info` to retrieve a list of previous cases for the same officer.
+    - Converts the relevant cases list into a formatted string using `pformat`.
+    - Constructs a prompt with all relevant inputs (allegations, description, previous cases, rules, and infraction policy).
+    - Invokes the language model to generate an assessment.
+    - Parses the model output into structured fields: `Disposition`, `Action Taken`, `Days Suspended`, and `Reasoning`.
+    5. Appends a new row to the `ret` DataFrame for each unique officer-case combination.
+    6. Returns the final DataFrame containing all AI-generated assessments.
+
+    Returns:
+    - `pandas.DataFrame`: A DataFrame with the following columns:
+        - 'IA No': Internal Affairs number for the case.
+        - 'First Name' : Officer's first name.
+        - 'Last Name' : Officer's last name.
+        - 'Allegations': All allegations combined as a string.
+        - 'Description': Description of the case.
+        - 'Relevant Cases': A list of previous cases for the officer.
+        - 'Rules': The rules returned by chroma DB.
+        - 'Disposition': The model-assessed disposition of the case.
+        - 'Action Taken': The disciplinary action recommended by the model.
+        - 'Days Suspended': Number of days suspended, if applicable.
+        - 'Reasoning': The reasoning provided by the model for the assessment.
+        - 'Sources': File names retrieved from Chroma related to the case.
+    """
+
+
+    ret = pd.DataFrame(columns=[
+        'IA No',
+        'First Name',
+        'Last Name',
+        'Allegations',
+        'Description',
+        'Relevant Cases',
+        'Rules',
+        'Disposition (Predicted)',
+        'Disposition (Actual)',
+        'Action Taken (Predicted)',
+        'Action Taken (Actual)',
+        'Days Suspended (Predicted)',
+        'Days Suspended (Actual)',
+        'Reasoning',
+        'Sources'
+    ])
+
+
+    unique_combinations = input_df.drop_duplicates(
+    subset=['IA No', 'First name', 'Last name'])
+
+    unique_combinations['Received date'] = pd.to_datetime(
+        unique_combinations['Received date'], format="%m/%d/%Y")
+
+
+    # Sort by date (from oldest to newest)
+    unique_combinations = unique_combinations.sort_values(
+        by='Received date', ascending=True)
     
-    for _, row in input_df.iterrows(): 
-        ia_no = row['IA No']
+    for _, row in unique_combinations.iterrows():
+        ia_no = row['IA No']  #store col vals as vars
+        first = row['First name']
+        last = row['Last name']
         allegation = row['Allegation']
-        desc = row['Description']
-        db_results, sources = fetch_from_chroma(allegation + " " + desc, ia_no)
+        punishment_act = row['Action taken']
+        disposition_act = row['Disposition']
+        recieved_date = row['Received date']
+        days_susp_act = row['Days or hours suspended']
+        description, all_allegations = get_allegations_and_description(input_df, ia_no, first, last)
+        db_results, sources = fetch_from_chroma(
+            all_allegations, description, ia_no) #find relevant rules relating to all allegations
+        # find one source per allegation if possible (TODO: update retrieval function to use maximum marginal relevance)
+        # MMR retrieval should allow to retrieve a 'wider scoped' response 
+        # (since we are now adding multiple allegations of potentially wide scope) 
+        
+        relavant_cases = get_prev_officer_case_info(
+            input_df, ia_no, first, last, recieved_date)
+        #convert to string 
+        relavant_cases_str = "\n".join([pformat(item) for item in relavant_cases])
+
+
         prompt_and_model = prompt_template | model
+        
         output = prompt_and_model.invoke({
-        "allegation": allegation, 
-        "complaint": desc,
-        "rules": db_results,
-        "infraction_policy" : policy
-        })
+                "allegations": all_allegations, #pass in all allegations against officer
+                "complaint": description,
+                "prev_offenses": relavant_cases_str,
+                "rules": db_results,  # TODO: Change this
+                "infraction_policy" : policy #TODO: Change this
+                })
         
         parsed_output = output_parser.invoke(output)
-        
-        new_row = {
+
+        new_row = { #TODO: may need to output one row for each allegation/ or change output format entirely 
             'IA No': ia_no,
-            'Allegation': allegation,
-            'Description': desc,
-            'Disposition': parsed_output.disposition,
-            'Action Taken': parsed_output.action_taken,
-            'Days Suspended': parsed_output.days_suspended,
+            'First Name': first,
+            'Last Name': last,
+            'Allegations': all_allegations,
+            'Description': description,
+            'Relevant Cases': relavant_cases,
+            'Rules': db_results,
+            'Disposition (Predicted)': parsed_output.disposition,
+            'Disposition (Actual)': disposition_act,
+            'Action Taken (Predicted)': parsed_output.action_taken,
+            'Action Taken (Actual)': punishment_act,
+            'Days Suspended (Predicted)': parsed_output.days_suspended,
+            'Days Suspended (Actual)': days_susp_act,
             'Reasoning': parsed_output.reasoning,
             'Sources': sources
         }
-        
+
         ret = pd.concat([ret, pd.DataFrame([new_row])], ignore_index=True)
     return ret
-        
 
-def fetch_from_chroma(query, ia_num):
+def get_allegations_and_description(input_df, ia_no, first, last):
+    """
+    The function `get_allegations_and_description` retrieves the allegations and description 
+    associated with a specific officer and case combination from a given DataFrame.
+
+    Parameters:
+    - `input_df` (pandas.DataFrame): The input DataFrame containing case data.
+    - `ia_no` (int): The Internal Affairs (IA) number for the case.
+    - `first` (str): The first name of the officer.
+    - `last` (str): The last name of the officer.
+
+    Functionality:
+    1. Filters the `input_df` to find rows that:
+    - Match the specified `ia_no`, `first`, and `last` name.
+    - Have a 'Finding' value of "Sustained".
+    2. If no matching rows are found, returns `None` for both the description and allegations.
+    3. Extracts the description of the first matching row.
+    4. Combines all allegations against the officer in the matching rows into a single string, 
+    separated by commas.
+
+    Returns:
+    - tuple:
+    - `description` (str): The description from the first matching row.
+    - `allegations_list` (list): A list of all allegations, or `None` if no matches are found.
+    """
+
+    # Find all rows relating to this officer & case, ensuring 'Sustained' findings
+    matching_row = input_df.loc[
+        (input_df['IA No'] == ia_no) &
+        (input_df['First name'] == first) &
+        (input_df['Last name'] == last) &
+        (input_df['Finding'] == 'Sustained')
+    ]
+
+    if matching_row.empty:
+        return None, None  # Return None if no matching rows are found
+
+    # Keep the description of the first instance
+    description = matching_row['Description'].iloc[0]
+
+    # Get all allegations against the officer in this case and join them into a string
+    allegations_list = matching_row['Allegation'].tolist()
+
+    return description, allegations_list
+
+ 
+# def old_code():  
+    # for _, row in input_df.iterrows(): 
+    #     ia_no = row['IA No']
+    #     allegation = row['Allegation']
+    #     desc = row['Description']
+    #     db_results, sources = fetch_from_chroma(allegation + " " + desc, ia_no)
+    #     prompt_and_model = prompt_template | model
+    #     output = prompt_and_model.invoke({
+    #     "allegation": allegation, 
+    #     "complaint": desc,
+    #     "rules": db_results,
+    #     "infraction_policy" : policy
+    #     })
+        
+    #     parsed_output = output_parser.invoke(output)
+        
+    #     new_row = {
+    #         'IA No': ia_no,
+    #         'Allegation': allegation,
+    #         'Description': desc,
+    #         'Disposition': parsed_output.disposition,
+    #         'Action Taken': parsed_output.action_taken,
+    #         'Days Suspended': parsed_output.days_suspended,
+    #         'Reasoning': parsed_output.reasoning,
+    #         'Sources': sources
+    #     }
+        
+    #     ret = pd.concat([ret, pd.DataFrame([new_row])], ignore_index=True)
+    # return ret
+    return
+    
+
+def get_prev_officer_case_info(input_df, ia_no, first, last, og_date):
+    """
+    Extracts information about previous cases related to the officer.
+
+    Parameters:
+    - input_df (pd.DataFrame): The input DataFrame containing officer cases.
+    - ia_no (int): The IA number of the current case being reviewed.
+    - first (str): The first name of the officer.
+    - last (str): The last name of the officer.
+    - og_date (str): The date of the current case in MM/DD/YYYY format.
+
+    Returns:
+    - list: A list of dictionaries, where each dictionary contains:
+        - Allegation (str): The allegation from the case.
+        - Punishment (str): The punishment assigned in the case.
+        - Days Difference (int): The difference in days between the current case and the other case.
+    """
+    # Find all rows relating to the officer but not the current case
+    # Ensure og_date is converted to a datetime object
+    og_date_dt = pd.to_datetime(og_date, format="%m/%d/%Y")
+
+    # Find all rows relating to the officer but not the current case
+    related_cases = input_df.loc[
+        (input_df['IA No'] != ia_no) &
+        (input_df['First name'] == first) &
+        (input_df['Last name'] == last) &
+        (input_df['Disposition'] == 'Sustained') &  # Ensure cases are valid
+        # Only consider cases that occured before the current case
+        (pd.to_datetime(input_df['Received date'],
+         format="%m/%d/%Y") < og_date_dt)
+    ]
+
+    if related_cases.empty:
+        return []
+
+    # Calculate date differences
+    date_differences = calculate_date_differences(
+        og_date_dt, related_cases['Received date'])
+
+    # Build a list of dictionaries connecting allegations, punishments, and days difference
+    case_info = []
+    for _, row in related_cases.iterrows():
+        case_info.append({
+            "Allegation": row['Allegation'],
+            "Punishment": row['Action taken'],
+            # Access corresponding days difference
+            "Days Difference": date_differences.loc[row.name]
+        })
+
+    return case_info
+
+
+def calculate_date_differences(og_date, other_dates):
+    """
+    Calculates the date differences between the original date and other dates.
+
+    Parameters:
+    - og_date (str): The original date in MM/DD/YYYY format.
+    - other_dates (pd.Series): Series of other dates in MM/DD/YYYY format.
+
+    Returns:
+    - pd.Series: Differences in days as integers.
+    """
+    og_date = pd.to_datetime(og_date, format="%m/%d/%Y")
+    other_dates = pd.to_datetime(other_dates, format="%m/%d/%Y")
+    return (og_date - other_dates).dt.days  # Keep as pandas Series
+
+       
+def fetch_from_chroma(allegations, description, ia_num, k=2):
+    """
+    Fetches relevant documents from Chroma using Maximal Marginal Relevance (MMR).
+
+    Parameters:
+    - query (str): The query string.
+    - ia_num (int): Internal Affairs number for logging/debugging.
+    - k (int): Number of results to fetch, set to 3 by default.
+    - lambda_mult (float): MMR diversity parameter. Values closer to 1 prioritize diversity, closer to 0 prioritize relevance.
+
+    Returns:
+    - context_text (str): Combined context text from retrieved documents.
+    - sources (list): List of source metadata.
+    """
+    llm = ChatOpenAI(model_name='gpt-4o-mini', temperature=0,
+                     openai_api_key=openai_api_key)  # temp must be 0 for deterministic outputs
+
     embedding_function = OpenAIEmbeddings()
     db = Chroma(persist_directory=CHROMA_PATH, embedding_function=embedding_function)
     
-    results = db.similarity_search_with_relevance_scores(query, k=3) 
+    print("ASSESSING CASE:", ia_num)
+    
+    line_output_parser = LineListOutputParser()
+    
+    llm_chain = chroma_prompt | llm | line_output_parser
+    
+    retriever = CustomMultiQueryRetriever(
+        retriever=db.as_retriever(search_type="similarity", search_kwargs={"k": k}), llm_chain=llm_chain, parser_key="lines"
+    )
+    
+    print("LIST OF ALLEGATIONS", allegations)
+
+    # Invoke the retriever with the input dictionary
+    chroma_queries = retriever.generate_queries({
+        "allegations": ", ".join(allegations),
+    "description": description,
+    "num_allegations": str(len(allegations))
+    }, run_manager=None)
+    
+    results = retriever.retrieve_documents(chroma_queries, db)
+
+
     if len(results) == 0:
         print(f"{ia_num} - Unable to find matching results.")
         return "No Context Available", "No Sources Available"
 
-    context_text = "\n\n---\n\n".join([doc.page_content for doc, _score in results])
-    sources = [doc.metadata.get("source", None) for doc, _score in results]
-    print(f"{ia_num} - Founnd matching results.")
+    context_text = "\n\n---\n\n".join([doc[0].page_content for doc in results])
+    sources = [doc[0].metadata.get("source", None) for doc in results]
+    print(f"{ia_num} - Found matching results.")
     return context_text, sources
 
     
 def convert_to_df(path, testing=False):
+    """
+    The function `convert_to_df` reads a CSV file, filters its rows based on specific criteria, 
+    and returns a DataFrame with selected columns. 
+
+    Parameters:
+    - `path` (str): The file path to the CSV file.
+    - `testing` (bool): A flag indicating whether to sample a subset of the data for testing purposes. 
+    Defaults to `False`.
+
+    Functionality:
+    1. Reads the CSV file from the provided `path` into a pandas DataFrame.
+    2. Filters rows to include only those where the 'Finding' column has the value "Sustained".
+    3. Keeps only the specified columns defined in `specific_columns` (e.g., 'IA No', 'Allegation', 'Description').
+    4. If `testing` is `True`, samples 50 rows from the filtered DataFrame using a random seed of 42 for reproducibility.
+    5. Returns the filtered (and possibly sampled) DataFrame.
+
+    Returns:
+    - pandas.DataFrame: A filtered DataFrame containing only the relevant rows and columns.
+    """
+
     df = pd.read_csv(path)
     # Only consider rows where 'Finding' is 'Sustained'
-    filtered_df = df[df['Finding'] == "Sustained"]
+   
 
     # Keep only the specified columns
-    specific_columns = ['IA No', 'Allegation', 'Description']  # Replace with actual column names
-    filtered_df = filtered_df[specific_columns]
+   
     if testing:
+        filtered_df = df[df['Finding'] == "Sustained"]
+        specific_columns = ['IA No', 'Allegation', 'Description']  # Replace with actual column names
+        filtered_df = filtered_df[specific_columns]
         filtered_df = filtered_df.sample(n=50, random_state=42)
+        return filtered_df
 
-    return filtered_df
+    return df
 
 
 def save_df_to_csv(df: pd.DataFrame, file_path: str, index: bool = False):
