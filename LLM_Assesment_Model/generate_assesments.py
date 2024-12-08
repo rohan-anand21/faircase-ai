@@ -1,3 +1,4 @@
+from ast import Dict
 import datetime
 from pprint import pformat
 import re
@@ -19,7 +20,6 @@ from langchain_core.callbacks import CallbackManagerForRetrieverRun
 
 load_dotenv()  
 openai_api_key = os.getenv('OPENAI_API_KEY') 
-
 
 policy = """Sec. 1 This rule is written and promulgated to be used in conjunction with Rule 102, which defines the conduct, general rights and responsibilities of Police Department Personnel. It is designed to provide maximum flexibility in the discipline process and to increase the responsiveness of the Department to the needs of the individual member and of the community.
 
@@ -144,40 +144,101 @@ class LineListOutputParser(BaseOutputParser[List[str]]):
         return list(filter(None, lines))  # Remove empty lines
     
 
+rule_categories = [
+    "Administration & Personnel",
+    "Emergency & Critical Incident Management",
+    "Media & Information Management",
+    "Use of Force & Weapons",
+    "Awards, Uniforms & Equipment",
+    "Records and Documentation",
+    "Evidence and Property Handling",
+    "Arrest, Detention, and Custody Procedures",
+    "Court and Judicial Procedures",
+    "Dispatch, Communication & Reporting",
+    "Special Protective and Enforcement Procedures",
+    "Licensing & Regulatory Functions",
+    "Technology & Devices"
+]
+
+
 class CustomMultiQueryRetriever(MultiQueryRetriever):
-    def generate_queries(
-        self, question: str, run_manager: CallbackManagerForRetrieverRun
-    ) -> List[str]:
-        """Generate queries based on user input.
+    categories: list = Field(default_factory=list)
+
+    def __init__(self, llm_chain, retriever):
+        """
+        Initialize the CustomMultiQueryRetriever with categories, LLM chain, and a retriever.
+        
+        Args:
+            llm_chain: The LLM chain used for generating queries.
+            retriever: A retriever instance for document retrieval.
+        """
+        # Initialize the parent class with required fields
+        super().__init__(retriever=retriever, llm_chain=llm_chain)
+
+        # Initialize additional fields
+        self.categories = rule_categories
+
+    def generate_queries(self, question):
+        """
+        Generate queries based on user input and assign categories using metadata.
 
         Args:
             question: The user query.
-            run_manager: Callback manager for handling retriever runs.
 
         Returns:
-            List of LLM-generated queries that are similar to the user input.
+            Dictionary with the entire response and a list of queries under the "Query" key.
         """
-        response = self.llm_chain.invoke(
-            question
-        )
-        lines = response
-        if self.verbose:
-            print(f"Generated queries: {lines}")
-            
-        cleaned_queries = [
-            re.search(r'Query:\s*"(.*)"', query).group(1)
-            for query in lines
-        ]
-            
-        return cleaned_queries
+        response = self.llm_chain.invoke(question)
+        print("Response:", response)
 
-    def retrieve_documents(self, queries: List[str], db) -> List[str]:
-        """Retrieve documents from Chroma DB for the generated queries."""
+        if isinstance(response, list):
+            response = "\n".join(response)
+
+        lines = response.strip().split("\n")
+
+        # Initialize dictionary to store the entire response and queries
+        response_dict = {
+            "Allegations": [],
+            "Descriptions": [],
+            "Categories": [],
+            "Query": []
+        }
+
+        for i in range(0, len(lines), 4):
+            try:
+                response_dict["Allegations"].append(
+                    lines[i].split(": ", 1)[1].strip('"'))
+                response_dict["Descriptions"].append(
+                    lines[i + 1].split(": ", 1)[1].strip('"'))
+                response_dict["Categories"].append(
+                    lines[i + 2].split(": ", 1)[1].strip('"'))
+                response_dict["Query"].append(
+                    lines[i + 3].split(": ", 1)[1].strip('"'))
+            except IndexError:
+                print("Error parsing lines at index:", i)
+
+        return response_dict
+
+    def retrieve_documents(self, queries, db):
+        """
+        Retrieve documents using the retriever for the generated queries.
+
+        Args:
+            queries: Dictionary containing a list of natural language queries under the "Query" key.
+
+        Returns:
+            List of unique documents matching the queries.
+        """
         all_documents = []
-        for query in queries:
-            # Fetch documents for each query
-            documents = db.similarity_search_with_relevance_scores(query, k=4)
-            all_documents.extend(documents)
+        for ind in range(len(queries["Query"])):
+            # Perform the retrieval using the retriever
+            metadata_filter = {'rule_category': queries["Categories"][ind]}
+
+            documents = db.similarity_search_with_relevance_scores(
+                queries["Query"][ind], k=10, filter=metadata_filter)
+            
+            relevant_docs = [doc for doc in documents if doc[1] >= 0.6]
+            all_documents.extend(relevant_docs)
 
         # Deduplicate results
         unique_documents = {
@@ -186,107 +247,124 @@ class CustomMultiQueryRetriever(MultiQueryRetriever):
         }.values()
         return list(unique_documents)
 
-
-
-os.environ["LANGCHAIN_TRACING_V2"] = "true"
-os.environ["LANGCHAIN_API_KEY"] = os.getenv("LANGCHAIN_API_KEY")
-
-CHROMA_PATH = "/Users/abdelazimlokma/Desktop/Desktop/Uni/Fall 24/CS 549 ML SPARK/BPD Complaints Project/Untitled/ml-nlgma-ia-complaints/LLM_Assesment_Model/chromadb"
-input_path = "/Users/abdelazimlokma/Desktop/Desktop/Uni/Fall 24/CS 549 ML SPARK/BPD Complaints Project/Untitled/ml-nlgma-ia-complaints/LLM_Assesment_Model/LLM_test_3/20_officer_cases.csv"
-output_path = "/Users/abdelazimlokma/Desktop/Desktop/Uni/Fall 24/CS 549 ML SPARK/BPD Complaints Project/Untitled/ml-nlgma-ia-complaints/LLM_Assesment_Model/LLM_test_3/20_officer_cases_results.csv"
-
-# Define the data structure.
 class ComplaintAssessment(BaseModel):
     disposition: str = Field(description="Disposition of the case (e.g., Sustained, Exonerated)")
     action_taken: str = Field(description="Action taken if any (e.g., Type of reprimand, this can include: Oral Reprimand, Written Reprimand, Disciplinary Probation, Suspension, Reduction in Rank, Discharge (Termination), Discharge with Charges Pending (Termination with Charges Pending))")
     days_suspended: int = Field(default=0, description="Number of days suspended if the reprimand is a Suspension (Must input a number)")
     reasoning: str = Field(description= "Your step by step reasoning for why the disposition and action taken are justified")
 
-
 output_parser = PydanticOutputParser(pydantic_object=ComplaintAssessment)
-
 prompt_template = PromptTemplate(
-    template="""You are an unbiased Internal Affairs Police Comissioner, your goal is to assess complaints against officers for signs of misconduct. 
-Please refer to the following rules and procedures as a guideline for your assessment. 
-Based on the description provided by the complainant of the incident, and the relevant rules that officers should follow,
-please make an assessment of the case and return one of the following values for your disposition:
+    template="""You are an unbiased Internal Affairs Police Commissioner. Your goal is to assess complaints against officers for signs of misconduct. As an IA investigator, you must objectively investigate each case to its logical conclusion, following the evidence wherever it may lead.
+Please refer to the following rules and procedures as a guideline for your assessment. Based on the description provided by the complainant of the incident, and the relevant rules that officers should follow, please make an assessment of the case and return one of the following values for your disposition:
+**Disposition**:
 
-Disposition:
-- Sustained: the investigation disclosed sufficient evidence to support allegations in the complaint.
-- Exonerated: the alleged incident did occur, but the actions of the Officer were justified, legal
-and proper (the officer did not violate any of the rules).
+- **Sustained**: The investigation disclosed sufficient evidence to support allegations in the complaint.
+- **Exonerated**: The alleged incident did occur, but the actions of the officer were justified, legal, and proper (the officer did not violate any of the rules).
 
+**Chain-of-Thought Instructions**:
+1. **Review the Complaint**:
+   - Carefully read the complaint description and the specific allegations against the officer.
+   - Note any details that indicate a potential violation of departmental rules or criminal laws.
 
-If your disposition is "Sustained," please use the Department Infraction Policy (Rule 109) to determine what type of reprimand the officer should receive,
-the possible reprimands, ranked from least to most severe, are as shown: Oral Reprimand, Written Reprimand, Disciplinary Probation, Suspension, Reduction in Rank, Discharge (Termination), Discharge with Charges Pending (Termination with Charges Pending).
-When determining a punishment, you must also consider previous allegations against the officer and their corresponding punishments.
-Remember to apply progressive discipline if the officer persists in violating rules and procedures. Also keep in mind repeat offenses,
-if an officer repeats an offense within the stated time span (see sec. 33 of Rule 109), their punishment should be severe.
-If you determine the reprimand to be a suspension, specify the number of days suspended. 
+2. **Cross-Reference with Policies**:
+   - Compare the officer's alleged actions with the relevant police department rules provided.
+   - Consider which rules are most relevant to the case incident, some rules will me more relevant than others.
+   - Determine if any rules were violated based on the incident description.
 
-Allegations of Description - this is what the officer was accused of (there may be multiple allegations against an officer):
+3. **Assess Previous Offenses**:
+   - Examine the officer's prior offenses and the time elapsed since those incidents.
+   - Determine if the current allegation represents a repeat offense, which may warrant progressive discipline.
+
+4. **Evaluate Severity**:
+   - Assess whether the officer's actions constitute a criminal act or a policy violation.
+   - Recognize that criminal actions should be treated very harshly, as they undermine public trust and the integrity of the police force. Actions that are considered criminal, and not just violations of departmental policies, should be treated very harshly. Such actions may require severe disciplinary actions up to and including "Discharge with Charges Pending."
+
+5. **Determine Disposition**:
+   - Based on the evidence, decide if the disposition is "Sustained" or "Exonerated."
+
+6. **Recommend Reprimand (if Sustained)**:
+   - If "Sustained," use the Department Infraction Policy (Rule 109) to recommend an appropriate reprimand.
+   - Consider the severity of the offense, previous disciplinary history, and whether progressive discipline applies.
+   - For criminal acts, recommend severe punishments such as "Discharge with Charges Pending."
+   - If recommending a suspension, specify the number of days. 
+
+**Important**:
+- Maintain professionalism and objectivity throughout your assessment.
+	-	Ensure compliance with all departmental policies and legal considerations.
+
+**Allegations of Description**:
 {allegations}
-
-Complaint Description - the description submitted by the complainant: 
+**Complaint Description**:
 {complaint}
-
-Previous offenses committed by the officer and the number of days since the offenses were committed,
-use this to determine if the officer has repeated an offense and if they deserve more severe punishment:
+**Officer Name**:
+{officer_name}
+**Previous Offenses**:
 {prev_offenses}
-
-Relevant Police Dept. Rules - Determine if the rules are relevant to the incident and, based off of the description,
-if the officer has violated any of these rules:
+**Relevant Police Dept. Rules**:
 {rules}
-
-Department Infraction Policy (Rule 109) - Use this to determine the officer's punishment:
+**Department Infraction Policy (Rule 109)**:
 {infraction_policy}
-
 ---
-Ensure you return **only** a valid JSON object, do not include text in your response outside of the json object.:
+**Format Instructions**: 
+Ensure you return **only** a valid JSON object. Do not include text in your response outside of the JSON object.
 {format_instructions}
+---
 """,
-    input_variables=["allegations", "complaint", "prev_offenses", "rules", "infraction_policy"],
+    input_variables=["allegations", "complaint", "prev_offenses", "rules", "infraction_policy", "officer_name"],
     partial_variables={"format_instructions": output_parser.get_format_instructions()},
 )
-
 chroma_prompt = PromptTemplate(
     input_variables=["allegations", "description", "num_allegations"],
     template=(
         """You are an AI language model assistant. Your task is to analyze the following civilian complaint 
-        description against a police officer, and the allegations that are raised against the officer. Identify 
-        potential acts of misconduct or crimes committed by the officer, and generate {num_allegations} different queries to
-        retrieve relevant sections from the Police Rulebook (one query per allegation-description combination), stored in a vector database.
-        By generating multiple perspectives on the analysis, your goal is to help the user overcome some of the limitations of the 
-        distance-based similarity search. Provide these alternative analyses as distinct queries, separated by newlines.
+        description against a police officer and the allegations raised against the officer. Using this information:
         
-        Allegations made against officer: {allegations}
+        1. Identify potential acts of misconduct or crimes committed by the officer.
+        2. Use metadata fields such as "rule_category", "rule_number", and "rule_name" from the Police Rulebook database to refine your analysis.
+        3. Assign the most relevant category to each allegation-description combination.
+        4. Generate {num_allegations} **natural language queries** to retrieve relevant sections from the Police Rulebook. 
+           - Queries should describe the misconduct or rules associated with the provided categories in plain language.
+           - Avoid using SQL or structured query formats.
+
+        By generating multiple perspectives on the analysis, your goal is to help the user overcome some limitations of distance-based similarity search. Provide these alternative analyses as distinct queries, separated by newlines.
+        
+
+        Allegations made against officer: {allegations}  
         Incident description: {description}
+        All categories: [
+                "Administration & Personnel",
+                "Emergency & Critical Incident Management",
+                "Media & Information Management",
+                "Use of Force & Weapons",
+                "Awards, Uniforms & Equipment",
+                "Records and Documentation",
+                "Evidence and Property Handling",
+                "Arrest, Detention, and Custody Procedures",
+                "Court and Judicial Procedures",
+                "Dispatch, Communication & Reporting",
+                "Special Protective and Enforcement Procedures",
+                "Licensing & Regulatory Functions",
+                "Technology & Devices"
+            ]
+
+        Ensure your output follows this format:
+            1. Allegation: "<allegation_text_1>"
+               Description: "<description_1>"
+               Assigned Category: "<category_1>"
+               Query: "<plain_language_query_text_1>"
+            2. Allegation: "<allegation_text_2>"
+               Description: "<description_2>"
+               Assigned Category: "<category_2>"
+               Query: "<plain_language_query_text_2>"
         
-       
-       Ensure that your output follows the format below (this example shows two queries being returned, but the number of queries that you generate needs to match the total number of allegations {num_allegations} provided)P
-            1. Query: "<query_text_1>"
-            2. Query: "<query_text_2>"
+        The number of queries must match the total number of allegations: {num_allegations}. Keep your queries concise and focused.
         """
     )
 )
 
-
-def main():
-    # temp must be 0 for deterministic outputs
-    model = ChatOpenAI(model_name='o1-preview',
-                       openai_api_key=openai_api_key)
-     
-    input_df = convert_to_df(input_path, False) #TESTING ACTIVATED
-
     
-    assesments_df = generate_ai_assesment_df(input_df, model)
-    
-    save_df_to_csv(assesments_df, output_path)
-    
-    
-
-    
-def generate_ai_assesment_df(input_df, model):
+def generate_ai_assesment_df(input_df, large_model, mini_model):
     """
     The function `generate_ai_assesment_df` processes a DataFrame of officer cases and uses 
     a language model to generate assessments for each unique officer-case combination.
@@ -326,8 +404,6 @@ def generate_ai_assesment_df(input_df, model):
         - 'Reasoning': The reasoning provided by the model for the assessment.
         - 'Sources': File names retrieved from Chroma related to the case.
     """
-
-
     ret = pd.DataFrame(columns=[
         'IA No',
         'First Name',
@@ -369,10 +445,8 @@ def generate_ai_assesment_df(input_df, model):
         days_susp_act = row['Days or hours suspended']
         description, all_allegations = get_allegations_and_description(input_df, ia_no, first, last)
         db_results, sources = fetch_from_chroma(
-            all_allegations, description, ia_no) #find relevant rules relating to all allegations
-        # find one source per allegation if possible (TODO: update retrieval function to use maximum marginal relevance)
-        # MMR retrieval should allow to retrieve a 'wider scoped' response 
-        # (since we are now adding multiple allegations of potentially wide scope) 
+            all_allegations, description, ia_no, mini_model)
+ 
         
         relavant_cases = get_prev_officer_case_info(
             input_df, ia_no, first, last, recieved_date)
@@ -380,14 +454,15 @@ def generate_ai_assesment_df(input_df, model):
         relavant_cases_str = "\n".join([pformat(item) for item in relavant_cases])
 
 
-        prompt_and_model = prompt_template | model
+        prompt_and_model = prompt_template | large_model
         
         output = prompt_and_model.invoke({
                 "allegations": all_allegations, #pass in all allegations against officer
                 "complaint": description,
                 "prev_offenses": relavant_cases_str,
                 "rules": db_results,  # TODO: Change this
-                "infraction_policy" : policy #TODO: Change this
+                "infraction_policy" : policy, #TODO: Change this
+                "officer_name": first + " " + last
                 })
         
         parsed_output = output_parser.invoke(output)
@@ -457,40 +532,7 @@ def get_allegations_and_description(input_df, ia_no, first, last):
     allegations_list = matching_row['Allegation'].tolist()
 
     return description, allegations_list
-
- 
-# def old_code():  
-    # for _, row in input_df.iterrows(): 
-    #     ia_no = row['IA No']
-    #     allegation = row['Allegation']
-    #     desc = row['Description']
-    #     db_results, sources = fetch_from_chroma(allegation + " " + desc, ia_no)
-    #     prompt_and_model = prompt_template | model
-    #     output = prompt_and_model.invoke({
-    #     "allegation": allegation, 
-    #     "complaint": desc,
-    #     "rules": db_results,
-    #     "infraction_policy" : policy
-    #     })
-        
-    #     parsed_output = output_parser.invoke(output)
-        
-    #     new_row = {
-    #         'IA No': ia_no,
-    #         'Allegation': allegation,
-    #         'Description': desc,
-    #         'Disposition': parsed_output.disposition,
-    #         'Action Taken': parsed_output.action_taken,
-    #         'Days Suspended': parsed_output.days_suspended,
-    #         'Reasoning': parsed_output.reasoning,
-    #         'Sources': sources
-    #     }
-        
-    #     ret = pd.concat([ret, pd.DataFrame([new_row])], ignore_index=True)
-    # return ret
-    return
     
-
 def get_prev_officer_case_info(input_df, ia_no, first, last, og_date):
     """
     Extracts information about previous cases related to the officer.
@@ -542,7 +584,6 @@ def get_prev_officer_case_info(input_df, ia_no, first, last, og_date):
 
     return case_info
 
-
 def calculate_date_differences(og_date, other_dates):
     """
     Calculates the date differences between the original date and other dates.
@@ -557,9 +598,8 @@ def calculate_date_differences(og_date, other_dates):
     og_date = pd.to_datetime(og_date, format="%m/%d/%Y")
     other_dates = pd.to_datetime(other_dates, format="%m/%d/%Y")
     return (og_date - other_dates).dt.days  # Keep as pandas Series
-
        
-def fetch_from_chroma(allegations, description, ia_num, k=2):
+def fetch_from_chroma(allegations, description, ia_num, mini_model,k=2):
     """
     Fetches relevant documents from Chroma using Maximal Marginal Relevance (MMR).
 
@@ -573,20 +613,19 @@ def fetch_from_chroma(allegations, description, ia_num, k=2):
     - context_text (str): Combined context text from retrieved documents.
     - sources (list): List of source metadata.
     """
-    llm = ChatOpenAI(model_name='gpt-4o-mini', temperature=0,
-                     openai_api_key=openai_api_key)  # temp must be 0 for deterministic outputs
 
     embedding_function = OpenAIEmbeddings()
+    CHROMA_PATH = "/Users/abdelazimlokma/Desktop/Desktop/Uni/Fall 24/CS 549 ML SPARK/BPD Complaints Project/Untitled/ml-nlgma-ia-complaints/LLM_Assesment_Model/chromadb"
     db = Chroma(persist_directory=CHROMA_PATH, embedding_function=embedding_function)
     
     print("ASSESSING CASE:", ia_num)
     
     line_output_parser = LineListOutputParser()
     
-    llm_chain = chroma_prompt | llm | line_output_parser
+    llm_chain = chroma_prompt | mini_model | line_output_parser
     
     retriever = CustomMultiQueryRetriever(
-        retriever=db.as_retriever(search_type="similarity", search_kwargs={"k": k}), llm_chain=llm_chain, parser_key="lines"
+        retriever=db.as_retriever(search_type="similarity", search_kwargs={"k": 10}), llm_chain=llm_chain
     )
     
     print("LIST OF ALLEGATIONS", allegations)
@@ -596,8 +635,10 @@ def fetch_from_chroma(allegations, description, ia_num, k=2):
         "allegations": ", ".join(allegations),
     "description": description,
     "num_allegations": str(len(allegations))
-    }, run_manager=None)
+    })
     
+    
+    print("fetching relevant rules from ChromaDB...")
     results = retriever.retrieve_documents(chroma_queries, db)
 
 
@@ -613,8 +654,9 @@ def fetch_from_chroma(allegations, description, ia_num, k=2):
     
 def convert_to_df(path, testing=False):
     """
-    The function `convert_to_df` reads a CSV file, filters its rows based on specific criteria, 
-    and returns a DataFrame with selected columns. 
+    The function `convert_to_df` reads a CSV file, filters its rows to ensure only cases that have
+    enough evidence to investigate are retained, all other cases are dropped, 
+    returns a DataFrame with selected columns (if testing mode is activated). 
 
     Parameters:
     - `path` (str): The file path to the CSV file.
@@ -634,18 +676,19 @@ def convert_to_df(path, testing=False):
 
     df = pd.read_csv(path)
     # Only consider rows where 'Finding' is 'Sustained'
-   
+    filtered_df = df[df['Finding'] == "Sustained"]
+        
 
     # Keep only the specified columns
    
     if testing:
-        filtered_df = df[df['Finding'] == "Sustained"]
-        specific_columns = ['IA No', 'Allegation', 'Description']  # Replace with actual column names
+         # Replace with actual column names
+        specific_columns = ['IA No', 'Allegation', 'Description'] 
         filtered_df = filtered_df[specific_columns]
         filtered_df = filtered_df.sample(n=50, random_state=42)
         return filtered_df
 
-    return df
+    return filtered_df
 
 
 def save_df_to_csv(df: pd.DataFrame, file_path: str, index: bool = False):
@@ -664,7 +707,8 @@ def save_df_to_csv(df: pd.DataFrame, file_path: str, index: bool = False):
         print(f"Error saving DataFrame to CSV: {e}")
 
     
-
-
 if __name__ == "__main__":
-    main()
+    os.environ["LANGCHAIN_TRACING_V2"] = "true"
+    os.environ["LANGCHAIN_API_KEY"] = os.getenv("LANGCHAIN_API_KEY")
+    input_path = "/Users/abdelazimlokma/Desktop/Desktop/Uni/Fall 24/CS 549 ML SPARK/BPD Complaints Project/Untitled/ml-nlgma-ia-complaints/LLM_Assesment_Model/LLM_test_3/20_officer_cases.csv"
+    output_path = "/Users/abdelazimlokma/Desktop/Desktop/Uni/Fall 24/CS 549 ML SPARK/BPD Complaints Project/Untitled/ml-nlgma-ia-complaints/LLM_Assesment_Model/LLM_test_3/20_officer_cases_results.csv"

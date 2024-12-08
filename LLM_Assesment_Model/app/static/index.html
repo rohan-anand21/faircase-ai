@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FairCase A.I Assistant</title>
+  <link rel="icon" href="/static/images/logo.png" type="image/x-icon">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <!-- Include PapaParse for CSV parsing (optional) -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.3.2/papaparse.min.js"></script>
+  <style>
+    :root {
+      --dark-green: #1b4332;
+      --light-green: #2d6a4f;
+      --accent-green: #52b788;
+      --background-color: #081c15;
+      --text-color: #d8f3dc;
+      --divider-color: #40916c;
+    }
+
+    body {
+      background-color: var(--background-color);
+      color: var(--text-color);
+      font-family: 'Montserrat', sans-serif;
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    .top-image-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px 0;
+      background-color: var(--background-color);
+    }
+
+    .image-wrapper {
+      width: 100px;
+      height: 100px;
+      margin: 0 15px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .image-wrapper img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .divider {
+      height: 80px;
+      width: 2px;
+      background-color: var(--divider-color);
+    }
+
+    .container {
+      background-color: var(--dark-green);
+      border-radius: 15px;
+      padding: 40px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+      max-width: 500px;
+      width: 100%;
+      margin: auto;
+      border: 2px solid var(--light-green);
+      position: relative; /* For positioning the spinner */
+    }
+
+    /* Loading Spinner Styles */
+    .spinner-container {
+      display: none;
+      flex-direction: column; /* Stack spinner and text vertically */
+      justify-content: center;
+      align-items: center;
+      margin-top: 20px;
+    }
+
+    .spinner {
+      width: 50px;
+      height: 50px;
+      border: 5px solid var(--text-color);
+      border-top: 5px solid var(--accent-green);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    .spinner-text {
+      margin-top: 15px;
+      font-size: 1rem;
+      color: var(--text-color);
+      text-align: center;
+    }
+
+    .alert {
+      margin-top: 20px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 576px) {
+      .top-image-container {
+        flex-direction: column;
+      }
+
+      .image-wrapper {
+        margin: 10px 0;
+      }
+
+      .divider {
+        height: 2px;
+        width: 100%;
+      }
+    }
+    footer {
+      color: #a9a9a9; /* Dark grey text */
+      padding: 30px 0;
+      text-align: center;
+      font-size: 0.8rem; /* Smaller font size */
+    }
+  </style>
+</head>
+<body>
+  <div class="top-image-container">
+    <div class="image-wrapper">
+      <img src="/static/images/logo.png" alt="SPARK Logo">
+    </div>
+    <div class="divider"></div>
+    <div class="image-wrapper">
+      <img src="/static/images/Boston_University_wordmark.svg" alt="BU Logo">
+    </div>
+    <div class="divider"></div>
+    <div class="image-wrapper">
+      <img src="/static/images/NLGlogo_footer.png" alt="NLG Logo">
+    </div>
+  </div>
+
+  <div class="container">
+    <h1 class="text-center">FairCase A.I Assistant</h1>
+    <p class="description">
+      This OpenAI powered assistant is designed to evaluate Internal Affairs cases involving Boston Police Department (BPD) officers. It utilizes the BPD rulebook as a reference, alongside advanced reasoning capabilities to assess complaints, determine the validity of allegations, and recommend appropriate reprimands when necessary. 
+    </p>
+    <form id="upload-form">
+      <div class="mb-3">
+        <label for="file" class="form-label">Upload your CSV file</label>
+        <input type="file" id="file" class="form-control" accept=".csv" required>
+      </div>
+      <div id="form-buttons">
+        <button type="submit" class="btn btn-primary" id="upload-button">Upload and Process</button>
+        <button type="button" class="btn btn-danger d-none" id="cancel-button">Cancel</button>
+      </div>
+    </form>
+
+    <!-- Error Message Container -->
+    <div id="error-message" class="alert alert-danger d-none" role="alert">
+      <!-- Error messages will appear here -->
+    </div>
+
+    <!-- Spinner Container Inside the Container -->
+    <div class="spinner-container" id="spinner-container">
+      <div class="spinner"></div>
+      <div class="spinner-text">Please wait, this may take some time...</div>
+    </div>
+
+    <div id="result" style="display: none;">
+      <h3 class="mt-4">Download Processed File:</h3>
+      <a id="download-link" href="#" class="btn btn-success" download>Click here to download</a>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('upload-form');
+    const fileInput = document.getElementById('file');
+    const resultDiv = document.getElementById('result');
+    const downloadLink = document.getElementById('download-link');
+    const spinnerContainer = document.getElementById('spinner-container');
+    const uploadButton = document.getElementById('upload-button');
+    const cancelButton = document.getElementById('cancel-button');
+    const formButtons = document.getElementById('form-buttons');
+    const errorMessageDiv = document.getElementById('error-message');
+
+    let activeRequest = null;
+
+    // Function to display error messages
+    function displayError(message) {
+      errorMessageDiv.textContent = message;
+      errorMessageDiv.classList.remove('d-none');
+    }
+
+    // Function to hide error messages
+    function hideError() {
+      errorMessageDiv.textContent = '';
+      errorMessageDiv.classList.add('d-none');
+    }
+
+    // Function to validate file type
+    function isValidCSV(file) {
+      const validTypes = ['text/csv', 'application/vnd.ms-excel'];
+      const fileExtension = file.name.split('.').pop().toLowerCase();
+      return validTypes.includes(file.type) && fileExtension === 'csv';
+    }
+
+    // Function to validate CSV content (optional)
+    function validateCSVContent(file) {
+      return new Promise((resolve, reject) => {
+        Papa.parse(file, {
+          header: true,
+          complete: function(results) {
+            const requiredColumns = ['IA No','Incident type','Received date','Title/rank (snap)','First name','Last name','Allegation','Finding','Action taken','Action taken date','Days or hours suspended','Disposition','Priority','Occurred date','Description']; 
+            const missingColumns = requiredColumns.filter(col => !results.meta.fields.includes(col));
+
+            if (missingColumns.length > 0) {
+              reject(`Missing required columns: ${missingColumns.join(', ')}`);
+            } else {
+              resolve();
+            }
+          },
+          error: function(error) {
+            reject("Error parsing CSV file.");
+          }
+        });
+      });
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      hideError(); // Hide previous errors
+
+      const file = fileInput.files[0];
+
+      if (!file) {
+        displayError("Please select a CSV file to upload.");
+        return;
+      }
+
+      if (!isValidCSV(file)) {
+        displayError("Invalid file type. Please upload a CSV file.");
+        return;
+      }
+
+      try {
+        await validateCSVContent(file);
+      } catch (error) {
+        displayError(error);
+        return;
+      }
+
+      // Hide upload button, show cancel button
+      uploadButton.classList.add('d-none');
+      cancelButton.classList.remove('d-none');
+      
+      // Show spinner and text
+      spinnerContainer.style.display = 'flex';
+      
+      // Disable file input
+      fileInput.disabled = true;
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      try {
+        // Create an AbortController to allow cancellation
+        const controller = new AbortController();
+        activeRequest = controller;
+
+        // Add cancel button functionality
+        cancelButton.onclick = () => {
+          controller.abort();
+          resetForm();
+        };
+
+        const response = await fetch("http://127.0.0.1:8000/process_complaints", {
+          method: "POST",
+          body: formData,
+          signal: controller.signal
+        });
+
+        if (response.ok) {
+          const blob = await response.blob();
+          const url = window.URL.createObjectURL(blob);
+          downloadLink.href = url;
+          downloadLink.download = "processed_" + file.name;
+          
+          // Hide spinner and text
+          spinnerContainer.style.display = 'none';
+          
+          // Show download link, hide form buttons
+          resultDiv.style.display = "block";
+          formButtons.style.display = "none";
+        } else {
+          const errorData = await response.json();
+          const errorDetail = errorData.detail || "Failed to process the file.";
+          displayError(`Error: ${errorDetail}`);
+          resetForm();
+        }
+      } catch (error) {
+        if (error.name === 'AbortError') {
+          displayError("File processing was cancelled.");
+        } else {
+          console.error("Error:", error);
+          displayError("An error occurred while processing the file.");
+        }
+        resetForm();
+      }
+    });
+
+    function resetForm() {
+      // Reset form to initial state
+      spinnerContainer.style.display = 'none';
+      uploadButton.classList.remove('d-none');
+      cancelButton.classList.add('d-none');
+      fileInput.disabled = false;
+      fileInput.value = ''; // Clear file input
+      resultDiv.style.display = "none";
+      formButtons.style.display = "block";
+    }
+  </script>
+</body>
+  <!-- Footer Section -->
+    <footer>
+    <p class="mb-0">
+      <strong>Made by Abdelazim Lokma, Matthew Cheng, Yewon Lee & Rohan Anand.</strong><br>
+    <strong>Disclaimer:</strong> The FairCase AI Assistant supports the evaluation of Internal Affairs cases but relies on available data and may lack critical context. Users must remain aware of the ethical risks of relying solely on AI for sensitive cases.<br><strong>Human oversight is essential to review and validate outputs.</strong></p>
+  </footer>
+</html>
