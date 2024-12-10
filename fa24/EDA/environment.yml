@@ -1,0 +1,14 @@
+name: fresh_env
+channels:
+  - defaults
+  - conda-forge
+dependencies:
+  - python
+  - pip
+  - jupyter
+  - pandas
+  - numpy
+  - matplotlib
+  - seaborn
+  - requests
+  - beautifulsoup4
