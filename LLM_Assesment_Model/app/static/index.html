@@ -26,7 +26,20 @@
       min-height: 100vh;
       line-height: 1.6;
     }
-
+    .top-left{
+      position: absolute;
+      top: 20px;
+      left: 20px;
+    }
+    .btn {
+    background-color: #F5F0E1;  /* Cream/off-white color */
+    color: #000000;  /* Black text */
+    border-color: #D3C1AE;  /* Optional: slightly darker border for definition */
+    }
+    .btn:hover {
+        background-color: #E6D7C3;  /* Slightly darker shade on hover for interaction feedback */
+        color: #000000;
+    }
     .top-image-container {
       display: flex;
       justify-content: center;
@@ -125,6 +138,9 @@
   </style>
 </head>
 <body>
+  <div class="top-left">
+  <a href="/bias" class="btn btn-info">Learn About AI Bias</a>
+  </div>
   <div class="top-image-container">
     <div class="image-wrapper">
       <img src="/static/images/logo.png" alt="SPARK Logo">
@@ -142,12 +158,32 @@
   <div class="container">
     <h1 class="text-center">FairCase A.I Assistant</h1>
     <p class="description">
-      This OpenAI powered assistant is designed to evaluate Internal Affairs cases involving Boston Police Department (BPD) officers. It utilizes the BPD rulebook as a reference, alongside advanced reasoning capabilities to assess complaints, determine the validity of allegations, and recommend appropriate reprimands when necessary. 
+      This OpenAI powered assistant is designed to evaluate Internal Affairs cases involving Boston Police 
+      Department (BPD) officers. It utilizes the BPD rulebook as a reference, alongside advanced reasoning 
+      capabilities to assess complaints, determine the validity of allegations, and recommend appropriate 
+      reprimands when necessary.  
+      <br>
+      You can also input your email, and FairCase will email you the processed results.
+      <br>
+      The model uses o1-mini by default to reduce costs, but by activating the toggle
+      switch, you can use o1-preview instead, which is more expensive, but has significantly better reasoning 
+      capabilities (recomended for small datasets).
     </p>
     <form id="upload-form">
       <div class="mb-3">
         <label for="file" class="form-label">Upload your CSV file</label>
         <input type="file" id="file" class="form-control" accept=".csv" required>
+      </div>
+      <div class="mb-3">
+        <label for="email" class="form-label">Your Email (optional, to receive the result)</label>
+        <input type="email" id="email" class="form-control" placeholder="Enter your email address">
+      </div>
+      <div class="mb-3">
+        <label for="use-large-model" class="form-label">Toggle Advanced Reasoning</label>
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" id="use-large-model" name="use-large-model">
+          <label class="form-check-label" for="use-large-model">Use o1-preview: better reasoning, higher cost per row</label>
+        </div>
       </div>
       <div id="form-buttons">
         <button type="submit" class="btn btn-primary" id="upload-button">Upload and Process</button>
@@ -226,88 +262,77 @@
       });
     }
 
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
 
-      hideError(); // Hide previous errors
+  hideError(); // Hide previous errors
 
-      const file = fileInput.files[0];
+  const file = fileInput.files[0];
+  const email = document.getElementById('email').value; // Get email input
 
-      if (!file) {
-        displayError("Please select a CSV file to upload.");
-        return;
-      }
+  if (!file) {
+    displayError("Please select a CSV file to upload.");
+    return;
+  }
 
-      if (!isValidCSV(file)) {
-        displayError("Invalid file type. Please upload a CSV file.");
-        return;
-      }
+  if (!isValidCSV(file)) {
+    displayError("Invalid file type. Please upload a CSV file.");
+    return;
+  }
 
-      try {
-        await validateCSVContent(file);
-      } catch (error) {
-        displayError(error);
-        return;
-      }
+  try {
+    await validateCSVContent(file);
+  } catch (error) {
+    displayError(error);
+    return;
+  }
 
-      // Hide upload button, show cancel button
-      uploadButton.classList.add('d-none');
-      cancelButton.classList.remove('d-none');
-      
-      // Show spinner and text
-      spinnerContainer.style.display = 'flex';
-      
-      // Disable file input
-      fileInput.disabled = true;
+  // Show spinner and text
+  spinnerContainer.style.display = 'flex';
 
-      const formData = new FormData();
-      formData.append("file", file);
+  // Prepare form data
+  const formData = new FormData();
+  formData.append("file", file);
+  if (email) {
+    formData.append("email", email); // Include email if provided
+  }
+  formData.append("use_large_model", useLargeModel); // Add slider state
 
-      try {
-        // Create an AbortController to allow cancellation
-        const controller = new AbortController();
-        activeRequest = controller;
-
-        // Add cancel button functionality
-        cancelButton.onclick = () => {
-          controller.abort();
-          resetForm();
-        };
-
-        const response = await fetch("http://127.0.0.1:8000/process_complaints", {
-          method: "POST",
-          body: formData,
-          signal: controller.signal
-        });
-
-        if (response.ok) {
-          const blob = await response.blob();
-          const url = window.URL.createObjectURL(blob);
-          downloadLink.href = url;
-          downloadLink.download = "processed_" + file.name;
-          
-          // Hide spinner and text
-          spinnerContainer.style.display = 'none';
-          
-          // Show download link, hide form buttons
-          resultDiv.style.display = "block";
-          formButtons.style.display = "none";
-        } else {
-          const errorData = await response.json();
-          const errorDetail = errorData.detail || "Failed to process the file.";
-          displayError(`Error: ${errorDetail}`);
-          resetForm();
-        }
-      } catch (error) {
-        if (error.name === 'AbortError') {
-          displayError("File processing was cancelled.");
-        } else {
-          console.error("Error:", error);
-          displayError("An error occurred while processing the file.");
-        }
-        resetForm();
-      }
+  try {
+    const response = await fetch("http://127.0.0.1:8000/process_complaints", {
+      method: "POST",
+      body: formData
     });
+
+    if (response.ok) {
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      downloadLink.href = url;
+      downloadLink.download = "processed_" + file.name;
+
+      // Hide spinner and text
+      spinnerContainer.style.display = 'none';
+
+      // Show download link, hide form buttons
+      resultDiv.style.display = "block";
+      formButtons.style.display = "none";
+
+      if (email) {
+        alert("Processing started. The result will be sent to your email once completed.");
+      }
+    } else {
+      const errorData = await response.json();
+      const errorDetail = errorData.detail || "Failed to process the file.";
+      displayError(`Error: ${errorDetail}`);
+      resetForm();
+    }
+  } catch (error) {
+    console.error("Error:", error);
+    displayError("An error occurred while processing the file.");
+    resetForm();
+  }
+});
+
 
     function resetForm() {
       // Reset form to initial state
@@ -325,6 +350,13 @@
     <footer>
     <p class="mb-0">
       <strong>Made by Abdelazim Lokma, Matthew Cheng, Yewon Lee & Rohan Anand.</strong><br>
-    <strong>Disclaimer:</strong> The FairCase AI Assistant supports the evaluation of Internal Affairs cases but relies on available data and may lack critical context. Users must remain aware of the ethical risks of relying solely on AI for sensitive cases.<br><strong>Human oversight is essential to review and validate outputs.</strong></p>
+    <strong>Disclaimer:</strong> The FairCase AI Assistant provides analytical support for Internal 
+    Affairs case evaluations, drawing exclusively from available data. While advanced in its analytical 
+    capabilities, the system cannot guarantee absolute comprehensiveness or perfect contextual understanding.
+    Users are strongly advised to exercise professional judgment, conduct independent verification, and 
+    recognize that artificial intelligence should supplement<strong>—not replace—</strong>comprehensive human investigative
+    processes. Ethical diligence and critical assessment remain paramount when addressing sensitive
+     organizational matters.
+    <br><strong>Human oversight is essential to review and validate outputs.</strong></p>
   </footer>
 </html>

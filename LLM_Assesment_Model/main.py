@@ -1,9 +1,16 @@
-from fastapi import FastAPI, File, UploadFile
-from langserve import add_routes
-from langchain_core.runnables import RunnableLambda
-from app.logic.process_complaints import process_complaints
+from fastapi import FastAPI, File, UploadFile, Form
+from app.logic.process_complaints import process_complaints, send_email_with_attachment
 from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
+import threading
+import smtplib
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
+from email.mime.base import MIMEBase
+from email import encoders
+import os
+
 
 
 # Initialize the FastAPI app
@@ -13,37 +20,14 @@ app = FastAPI(
     description="API for assessing police complaints using AI",
 )
 
-# Wrap your `process_complaints` logic to handle file uploads
-
-
-def assessment_runnable(file: UploadFile):
-    """
-    Wraps `process_complaints` to handle file uploads via FastAPI.
-    """
-    # Save the uploaded file to a temporary location
-    input_csv = f"/tmp/{file.filename}"
-    with open(input_csv, "wb") as f:
-        f.write(file.file.read())
-
-    # Define the output path
-    output_csv = f"/tmp/processed_{file.filename}"
-
-    # Process the uploaded CSV file
-    result_path = process_complaints(input_csv, output_csv)
-
-    return {"message": "Processing complete!", "result_path": result_path}
-
-
-# Use LangServe to add routes for the runnable
-runnable = RunnableLambda(func=assessment_runnable)
-
 
 @app.post("/process_complaints")
-async def process_file(file: UploadFile = File(...)):
+async def process_file(file: UploadFile = File(...), email: str = Form(None), use_large_model: bool = Form(False)):
     """
-    Handles file uploads for processing complaints and returns the processed CSV.
+    Handles file uploads for processing complaints and optionally sends the processed CSV to the user's email.
     """
     print(f"Received file: {file.filename}")
+
     # Save the uploaded file to a temporary location
     input_csv = f"/tmp/{file.filename}"
     with open(input_csv, "wb") as f:
@@ -53,7 +37,17 @@ async def process_file(file: UploadFile = File(...)):
     output_csv = f"/tmp/processed_{file.filename}"
 
     # Process the uploaded file
-    process_complaints(input_csv, output_csv)
+    process_complaints(input_csv, output_csv, use_large_model=use_large_model)
+
+    # If email is provided, send the processed file asynchronously
+    if email:
+        send_email_with_attachment(
+            to_email=email,
+            subject="FairCase A.I - Your Processed Complaints File",
+            body="Please find the processed complaints file attached.",
+            file_path=output_csv,
+            file_name=f"processed_{file.filename}"
+        )
 
     # Return the processed file as a downloadable response
     return FileResponse(
@@ -61,9 +55,19 @@ async def process_file(file: UploadFile = File(...)):
         filename=f"processed_{file.filename}",
         media_type="application/octet-stream"
     )
-    
+
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+
+@app.get("/bias", response_class=HTMLResponse)
+def serve_bias_page():
+    """
+    Serves the AI Bias Guide page.
+    """
+    with open("app/static/bias.html", "r", encoding="utf-8") as file:
+        content = file.read()
+    return HTMLResponse(content=content)
 
 @app.get("/")
 def read_root():
