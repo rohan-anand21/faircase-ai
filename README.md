@@ -39,3 +39,5 @@ The folder also includes the final, combined, cleaned csv file used for analyses
 ## Officer Level
 
 This folder contains all the scripts used to assist in our officer-level analysis. It is important to note that this analysis ran mostly in parallel of the other analyses, so there is a different README file in this folder that will explain the chronological ordering of the scripts with minor redundancies.
+
+# All Fall '24 work has been done in the fa24 directory, please find the readme in that folder.
