@@ -209,61 +209,80 @@
   </div>
 
   <script>
-    const form = document.getElementById('upload-form');
-    const fileInput = document.getElementById('file');
-    const resultDiv = document.getElementById('result');
-    const downloadLink = document.getElementById('download-link');
-    const spinnerContainer = document.getElementById('spinner-container');
-    const uploadButton = document.getElementById('upload-button');
-    const cancelButton = document.getElementById('cancel-button');
-    const formButtons = document.getElementById('form-buttons');
-    const errorMessageDiv = document.getElementById('error-message');
+ // Global variables to track form state
+let useLargeModel = false;
 
-    let activeRequest = null;
+// Event Listener for Large Model Toggle
+document.getElementById('use-large-model').addEventListener('change', function() {
+  useLargeModel = this.checked;
+});
 
-    // Function to display error messages
-    function displayError(message) {
-      errorMessageDiv.textContent = message;
-      errorMessageDiv.classList.remove('d-none');
-    }
+const form = document.getElementById('upload-form');
+const fileInput = document.getElementById('file');
+const resultDiv = document.getElementById('result');
+const downloadLink = document.getElementById('download-link');
+const spinnerContainer = document.getElementById('spinner-container');
+const uploadButton = document.getElementById('upload-button');
+const cancelButton = document.getElementById('cancel-button');
+const formButtons = document.getElementById('form-buttons');
+const errorMessageDiv = document.getElementById('error-message');
 
-    // Function to hide error messages
-    function hideError() {
-      errorMessageDiv.textContent = '';
-      errorMessageDiv.classList.add('d-none');
-    }
+// Function to display error messages
+function displayError(message) {
+  errorMessageDiv.textContent = message;
+  errorMessageDiv.classList.remove('d-none');
+}
 
-    // Function to validate file type
-    function isValidCSV(file) {
-      const validTypes = ['text/csv', 'application/vnd.ms-excel'];
-      const fileExtension = file.name.split('.').pop().toLowerCase();
-      return validTypes.includes(file.type) && fileExtension === 'csv';
-    }
+// Function to hide error messages
+function hideError() {
+  errorMessageDiv.textContent = '';
+  errorMessageDiv.classList.add('d-none');
+}
 
-    // Function to validate CSV content (optional)
-    function validateCSVContent(file) {
-      return new Promise((resolve, reject) => {
-        Papa.parse(file, {
-          header: true,
-          complete: function(results) {
-            const requiredColumns = ['IA No','Incident type','Received date','Title/rank (snap)','First name','Last name','Allegation','Finding','Action taken','Action taken date','Days or hours suspended','Disposition','Priority','Occurred date','Description']; 
-            const missingColumns = requiredColumns.filter(col => !results.meta.fields.includes(col));
+// Function to validate file type
+function isValidCSV(file) {
+  const validTypes = ['text/csv', 'application/vnd.ms-excel'];
+  const fileExtension = file.name.split('.').pop().toLowerCase();
+  return validTypes.includes(file.type) && fileExtension === 'csv';
+}
 
-            if (missingColumns.length > 0) {
-              reject(`Missing required columns: ${missingColumns.join(', ')}`);
-            } else {
-              resolve();
-            }
-          },
-          error: function(error) {
-            reject("Error parsing CSV file.");
-          }
-        });
-      });
-    }
+// Function to validate CSV content
+function validateCSVContent(file) {
+  return new Promise((resolve, reject) => {
+    Papa.parse(file, {
+      header: true,
+      complete: function(results) {
+        const requiredColumns = ['IA No','Incident type','Received date','Title/rank (snap)','First name','Last name','Allegation','Finding','Action taken','Action taken date','Days or hours suspended','Disposition','Priority','Occurred date','Description']; 
+        const missingColumns = requiredColumns.filter(col => !results.meta.fields.includes(col));
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
+        if (missingColumns.length > 0) {
+          reject(`Missing required columns: ${missingColumns.join(', ')}`);
+        } else {
+          resolve();
+        }
+      },
+      error: function(error) {
+        reject("Error parsing CSV file.");
+      }
+    });
+  });
+}
+
+// Function to reset form to initial state
+function resetForm() {
+  spinnerContainer.style.display = 'none';
+  uploadButton.classList.remove('d-none');
+  cancelButton.classList.add('d-none');
+  fileInput.disabled = false;
+  fileInput.value = ''; // Clear file input
+  resultDiv.style.display = "none";
+  formButtons.style.display = "block";
+  hideError();
+}
+
+// Form submission event listener
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
 
   hideError(); // Hide previous errors
 
@@ -299,7 +318,8 @@
   formData.append("use_large_model", useLargeModel); // Add slider state
 
   try {
-    const response = await fetch("http://127.0.0.1:8000/process_complaints", {
+    // Update the fetch URL to match your API endpoint
+    const response = await fetch("/process_complaints", {
       method: "POST",
       body: formData
     });
@@ -332,18 +352,6 @@
     resetForm();
   }
 });
-
-
-    function resetForm() {
-      // Reset form to initial state
-      spinnerContainer.style.display = 'none';
-      uploadButton.classList.remove('d-none');
-      cancelButton.classList.add('d-none');
-      fileInput.disabled = false;
-      fileInput.value = ''; // Clear file input
-      resultDiv.style.display = "none";
-      formButtons.style.display = "block";
-    }
   </script>
 </body>
   <!-- Footer Section -->

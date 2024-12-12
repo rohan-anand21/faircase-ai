@@ -1,7 +1,4 @@
-from ast import Dict
-import datetime
 from pprint import pformat
-import re
 import pandas as pd
 from langchain_community.vectorstores import Chroma
 from langchain_openai import OpenAIEmbeddings
@@ -10,16 +7,15 @@ from langchain_core.prompts import PromptTemplate
 from pydantic import BaseModel, Field
 from langchain_core.output_parsers import PydanticOutputParser, BaseOutputParser
 from langchain.retrievers.multi_query import MultiQueryRetriever
-import getpass
 from langchain.chains import LLMChain
 from typing import List
 import os
-import openai 
+from pathlib import Path
 from dotenv import load_dotenv
-from langchain_core.callbacks import CallbackManagerForRetrieverRun
 
 load_dotenv()  
 openai_api_key = os.getenv('OPENAI_API_KEY') 
+current_directory = Path(__file__).parent
 
 policy = """Sec. 1 This rule is written and promulgated to be used in conjunction with Rule 102, which defines the conduct, general rights and responsibilities of Police Department Personnel. It is designed to provide maximum flexibility in the discipline process and to increase the responsiveness of the Department to the needs of the individual member and of the community.
 
@@ -615,7 +611,7 @@ def fetch_from_chroma(allegations, description, ia_num, mini_model,k=2):
     """
 
     embedding_function = OpenAIEmbeddings()
-    CHROMA_PATH = "/Users/abdelazimlokma/Desktop/Desktop/Uni/Fall 24/CS 549 ML SPARK/BPD Complaints Project/Untitled/ml-nlgma-ia-complaints/LLM_Assesment_Model/chromadb"
+    CHROMA_PATH = str(current_directory / "chromadb")
     db = Chroma(persist_directory=CHROMA_PATH, embedding_function=embedding_function)
     
     print("ASSESSING CASE:", ia_num)
@@ -710,5 +706,4 @@ def save_df_to_csv(df: pd.DataFrame, file_path: str, index: bool = False):
 if __name__ == "__main__":
     os.environ["LANGCHAIN_TRACING_V2"] = "true"
     os.environ["LANGCHAIN_API_KEY"] = os.getenv("LANGCHAIN_API_KEY")
-    input_path = "/Users/abdelazimlokma/Desktop/Desktop/Uni/Fall 24/CS 549 ML SPARK/BPD Complaints Project/Untitled/ml-nlgma-ia-complaints/LLM_Assesment_Model/LLM_test_3/20_officer_cases.csv"
-    output_path = "/Users/abdelazimlokma/Desktop/Desktop/Uni/Fall 24/CS 549 ML SPARK/BPD Complaints Project/Untitled/ml-nlgma-ia-complaints/LLM_Assesment_Model/LLM_test_3/20_officer_cases_results.csv"
+    

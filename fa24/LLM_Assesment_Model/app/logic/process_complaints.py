@@ -1,14 +1,14 @@
-from generate_assesments import convert_to_df, save_df_to_csv, generate_ai_assesment_df
+from generate_assesments import convert_to_df, generate_ai_assesment_df
 import pandas as pd
 from langchain_openai import ChatOpenAI
-from dotenv import load_dotenv
+from dotenv import load_dotenv, find_dotenv
+
 import os
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.mime.base import MIMEBase
 from email import encoders
-import threading
 
 load_dotenv()
 
@@ -16,8 +16,8 @@ load_dotenv()
 def send_email_with_attachment(to_email, subject, body, file_path, file_name):
     """Send an email with an attachment asynchronously."""
     try:
-        from_email = "faircaseai@gmail.com"
-        from_password = "ntto yafk upnk jrus"
+        from_email = os.getenv("EMAIL_UNAME")
+        from_password = os.getenv("EMAIL_PASS")
 
         # Set up the MIME
         msg = MIMEMultipart()
@@ -62,6 +62,7 @@ def process_complaints(input_csv: str, output_csv: str, email=None, use_large_mo
         str: Path to the saved output.
     """
     openai_api_key = os.getenv("OPENAI_API_KEY")
+
     if use_large_model:
         large_model = ChatOpenAI(model_name="o1-preview",
                            openai_api_key=openai_api_key)

@@ -168,8 +168,4 @@ $RECYCLE.BIN/
 # Linux trash folder which might appear on any partition or disk
 .Trash-*
 
-# .nfs files are created when an open file is removed but is still being accessed
-.nfs*
-/LLM_Assesment_Model/chromadb
-*.sqlite3
-LLM_Assesment_Model/chromadb/chroma.sqlite3
+*.pyc
