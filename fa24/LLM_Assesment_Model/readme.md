@@ -90,8 +90,9 @@ For additional details about project objectives and methodologies, please explor
 ## Roadmap to the Repository
 
 1. **Exploratory Data Analysis (EDA):**
-   - Initial insights into the data.
-   - TODO: ROHAN & MATHEW should fill this out
+   - Located at 'fa24/EDA'.
+   - Provides initial insights into the data.
+   - Each EDA notebook is its own self-contained work. Please look at markdown and code comments for detailed overview of methodology.
 
 2. **Rule Database Setup:**
    - `raw_db_data` contains markdown files with department rules.
@@ -104,7 +105,12 @@ For additional details about project objectives and methodologies, please explor
    - Accessible at `/` for basic functionalities.
    - `/bias` for detailed AI usage guidelines.
 
-5. **Future Work:**
+5. **Experimental Work:**
+   - Located at 'fa24/experiments'.
+   - Contained unused code that were originally going to be implemented for different aspects of the project.
+   - Each experiment notebook is its own self-contained work. Please look at markdown and code comments for detailed overview of methodology.
+  
+6. **Future Work:**
    - Expand rule coverage.
    - Integrate bias mitigation techniques.
    - Improve model prompt
