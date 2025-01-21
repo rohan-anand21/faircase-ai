@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FairCase A.I Assistant - Bias Guide</title>
+  <link rel="icon" href="/static/images/logo.png" type="image/x-icon">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --dark-green: #1b4332;
+      --light-green: #2d6a4f;
+      --accent-green: #52b788;
+      --background-color: #081c15;
+      --text-color: #d8f3dc;
+      --divider-color: #40916c;
+    }
+
+    body {
+      background-color: var(--background-color);
+      color: var(--text-color);
+      font-family: 'Montserrat', sans-serif;
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    .top-image-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px 0;
+      background-color: var(--background-color);
+    }
+
+    .image-wrapper {
+      width: 100px;
+      height: 100px;
+      margin: 0 15px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .image-wrapper img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .divider {
+      height: 80px;
+      width: 2px;
+      background-color: var(--divider-color);
+    }
+
+    .container {
+      background-color: var(--dark-green);
+      border-radius: 15px;
+      padding: 40px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+      max-width: 800px;
+      width: 100%;
+      margin: auto;
+      border: 2px solid var(--light-green);
+    }
+
+    h1, h2, h3 {
+      color: var(--text-color);
+      margin-bottom: 20px;
+    }
+
+    .bias-section {
+      background-color: var(--light-green);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .warning {
+      color: #ff6b6b;
+      font-weight: bold;
+    }
+
+    .mitigation {
+      background-color: var(--accent-green);
+      border-radius: 8px;
+      padding: 15px;
+      margin-top: 15px;
+    }
+
+    .mitigation ul {
+      color: var(--text-color);
+      padding-left: 20px;
+    }
+    .btn {
+    background-color: #F5F0E1;  /* Cream/off-white color */
+    color: #000000;  /* Black text */
+    border-color: #D3C1AE;  /* Optional: slightly darker border for definition */
+    }
+    .btn:hover {
+        background-color: #E6D7C3;  /* Slightly darker shade on hover for interaction feedback */
+        color: #000000;
+    }
+    .top-left{
+      position: absolute;
+      top: 20px;
+      left: 20px;
+    }
+
+    footer {
+      color: #a9a9a9;
+      padding: 30px 0;
+      text-align: center;
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-left">
+    <a href="/" class="btn btn-info">Back</a>
+  </div>
+  <div class="top-image-container">
+    <div class="image-wrapper">
+      <img src="/static/images/logo.png" alt="SPARK Logo">
+    </div>
+    <div class="divider"></div>
+    <div class="image-wrapper">
+      <img src="/static/images/Boston_University_wordmark.svg" alt="BU Logo">
+    </div>
+    <div class="divider"></div>
+    <div class="image-wrapper">
+      <img src="/static/images/NLGlogo_footer.png" alt="NLG Logo">
+    </div>
+  </div>
+  <div class="container">
+    <h1 class="text-center">AI Bias Guide: Critical Considerations</h1>
+
+    <div class="bias-section">
+      <h2>Understanding AI Bias in Internal Affairs Investigations</h2>
+      <p>As legal professionals, it is crucial to understand the potential biases inherent in AI-assisted case evaluation. The FairCase AI Assistant is a powerful tool, but it is not infallible.</p>
+    </div>
+
+    <div class="bias-section">
+      <h2>Most Relevant Biases in Our Internal Affairs AI Model</h2>
+      
+      <div>
+        <h3>1. Historical Bias</h3>
+        <p class="warning">Risk: Perpetuating systemic prejudices from historical police conduct records</p>
+        <div class="mitigation">
+          <strong>Mitigation Strategies:</strong>
+          <ul>
+            <li>Critically examine AI recommendations against historical context</li>
+            <li>Cross-reference AI findings with comprehensive manual review</li>
+            <li>Regularly update training data to reduce historical skew</li>
+          </ul>
+        </div>
+      </div>
+
+      <div>
+        <h3>2. Representation Bias</h3>
+        <p class="warning">Risk: Uneven representation leading to skewed interpretations of complaints</p>
+        <div class="mitigation">
+          <strong>Mitigation Strategies:</strong>
+          <ul>
+            <li>Analyze AI recommendations for potential demographic disparities</li>
+            <li>Ensure diverse perspectives in the final review process</li>
+            <li>Document and track any systematic variations in AI assessments</li>
+          </ul>
+        </div>
+      </div>
+
+      <div>
+        <h3>3. Contextual Bias</h3>
+        <p class="warning">Risk: Oversimplification of complex interpersonal interactions</p>
+        <div class="mitigation">
+          <strong>Mitigation Strategies:</strong>
+          <ul>
+            <li>Supplement AI analysis with comprehensive case narratives</li>
+            <li>Consider contextual nuances not captured by algorithmic assessment</li>
+            <li>Conduct in-depth interviews to gather additional context</li>
+          </ul>
+        </div>
+      </div>
+
+      <div>
+        <h3>4. Automation Bias</h3>
+        <p class="warning">Risk: Over-reliance on AI recommendations without critical assessment</p>
+        <div class="mitigation">
+          <strong>Mitigation Strategies:</strong>
+          <ul>
+            <li>Treat AI as a supportive tool, not a definitive decision-maker</li>
+            <li>Implement mandatory human review of all AI-generated recommendations</li>
+            <li>Develop clear protocols for challenging AI suggestions</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="bias-section">
+      <h2>Ethical Guidelines for AI-Assisted Investigations</h2>
+      <ol>
+        <li>Always exercise independent professional judgment</li>
+        <li>Critically analyze AI recommendations</li>
+        <li>Maintain comprehensive documentation of human decision-making process</li>
+        <li>Continuously assess and mitigate potential biases</li>
+      </ol>
+    </div>
+
+    <div class="bias-section">
+      <h2>Final Caution</h2>
+      <p class="warning">No AI system can replace human ethical reasoning, comprehensive investigation, and nuanced understanding of complex human interactions.</p>
+    </div>
+  </div>
+
+  <footer>
+    <p class="mb-0">
+      <strong>Made by Abdelazim Lokma, Matthew Cheng, Yewon Lee & Rohan Anand.</strong><br>
+      <strong>Disclaimer:</strong> This guide provides critical insights into AI bias mitigation. Users are strongly advised to exercise professional judgment and recognize that artificial intelligence should supplement<strong>—not replace—</strong>comprehensive human investigative processes.
+      <br><strong>Human oversight is essential to review and validate outputs.</strong>
+    </p>
+  </footer>
+</body>
+</html>
